@@ -1,4 +1,4 @@
-This is the short, ordered checklist for cutting a release. The detailed rules live in [CONTRIBUTING.md](https://github.com/jerney-nexus/epikrise/blob/main/CONTRIBUTING.md#commits-and-changelog) under "Commits and changelog" and "Release and update workflow". Check those sections when a step is unclear.
+This is the ordered checklist for cutting a release. The rules for updater, signing, and Store behavior are in [Release and update workflow](#release-and-update-workflow) below.
 
 Epikrise uses [Calendar Versioning](https://calver.org). Versions use unpadded CalVer, `YYYY.M.MICRO` (for example `2026.11.1`), where the final number counts fixes within that month. Tags use the same version with a `v` prefix (`v2026.11.1`).
 
@@ -6,7 +6,8 @@ Epikrise uses [Calendar Versioning](https://calver.org). Versions use unpadded C
 
 - Work from a clean checkout of `main`, with everything you want released merged into it.
 - Make sure user-visible changes have entries under `## [Unreleased]` in [CHANGELOG.md](https://github.com/jerney-nexus/epikrise/blob/main/CHANGELOG.md).
-- Have an authenticated GitHub CLI (`gh auth status`) and the pinned `git-cliff` 2.10.1 for local preparation. Install it with `cargo install git-cliff --version 2.10.1 --locked`.
+- Have an authenticated GitHub CLI (`gh auth status`) and the pinned `git-cliff` 2.10.1 for local preparation. Install it with `cargo install git-cliff --version 2.10.1 --locked`. The local command checks this version before it writes any file.
+- The **Release preparation** workflow opens its pull request with a GitHub App token, not `GITHUB_TOKEN`, because pull requests opened with `GITHUB_TOKEN` do not reliably trigger the **Release PR macOS updater bundle gate**. The repository needs the `RELEASE_APP_CLIENT_ID` secret (the App's Client ID, not its numeric App ID) and the `RELEASE_APP_PRIVATE_KEY` secret. The App must be installed on this repository with **Contents** and **Pull requests** read and write permissions.
 
 ## 1. Prepare the release
 
@@ -32,7 +33,7 @@ Its branch is `release/<version>` and its title is `Release <version>`.
 
 - Check the version metadata, release notes, and changelog changes.
 - Update `ReleaseNotes` for every locale in [`store-assets/base-metadata.json`](https://github.com/jerney-nexus/epikrise/blob/main/store-assets/base-metadata.json) on the release branch. The PR body lists the locales that are still empty or unchanged since the previous release tag. **Store metadata** copies them to Partner Center after the Store package is submitted.
-- Make sure every required check passes, including **Release PR macOS updater bundle smoke**. That gate waits for the macOS updater bundle smoke run on the same head SHA. See [CONTRIBUTING.md](https://github.com/jerney-nexus/epikrise/blob/main/CONTRIBUTING.md#release-and-update-workflow).
+- Make sure every required check passes, including **Release PR macOS updater bundle smoke**. That gate waits for the macOS updater bundle smoke run on the same head SHA. See [Release and update workflow](#release-and-update-workflow).
 - Merge the PR into `main`.
 
 ## 3. Check the Windows release workspace
@@ -85,7 +86,7 @@ This shows the latest **Signed updater release** run and whether the draft exist
 
 On each target you plan to claim as supported, install the draft's assets and check installation and runtime behavior. Record the results in the related issue or PR.
 
-Updater checks cannot be tested on a draft. The updater endpoint only serves the latest published release. A two-version update test and a tampered-bundle rejection test therefore have to wait until a previous signed version is published. Do not claim updater support for a target until both pass on that target. See [CONTRIBUTING.md](https://github.com/jerney-nexus/epikrise/blob/main/CONTRIBUTING.md#release-and-update-workflow).
+Updater checks cannot be tested on a draft. The updater endpoint only serves the latest published release. A two-version update test and a tampered-bundle rejection test therefore have to wait until a previous signed version is published. Do not claim updater support for a target until both pass on that target. See [Release and update workflow](#release-and-update-workflow).
 
 ## 8. Approve publication
 
@@ -108,7 +109,22 @@ pnpm release:published-status
 This checks that the release is published, that every `latest.json` platform URL targets its assets, and whether GitHub marks this release as latest. An older release can finish after a newer one. In that case the workflow keeps the latest marker on the newer tag, and the command reports that instead of failing. The VS Code task is **Epikrise: Show Published Release Status**.
 
 - Record updater test results separately from the release, as described in step 7.
-- Store delivery uses a separate Microsoft certification process. See [CONTRIBUTING.md](https://github.com/jerney-nexus/epikrise/blob/main/CONTRIBUTING.md#release-and-update-workflow).
+- Store delivery uses a separate Microsoft certification process. See [Microsoft Store](#microsoft-store).
+
+## Release and update workflow
+
+- Release identities use unpadded `YYYY.M.MICRO`. If Cargo, Tauri, an installer, or the updater protocol needs another representation, derive it only for that build or package input. Published versions and tags stay immutable.
+- The default Tauri configuration leaves updater support disabled. The **Signed updater release** workflow runs when a `vYYYY.M.MICRO` tag is pushed. It builds target-specific signed bundles, stages the assets and signatures, generates `latest.json`, and creates a draft release. It uses the public key in `src-tauri/tauri.release.conf.json` and needs the `TAURI_SIGNING_PRIVATE_KEY` secret (and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if the key is encrypted).
+- Only the Linux AppImage is an updater target. The `.deb` and `.rpm` packages are built with `features: []` and `--no-sign`, so they have no `.sig`. Package-managed installs are owned by dpkg or rpm, and an in-place update would bypass the package database. Do not add them to updater acceptance checks.
+- The six-target Desktop builds workflow remains an unsigned diagnostic contract and does not publish releases.
+- **Release PR macOS updater bundle smoke** runs on native Intel and Apple Silicon runners. It builds the updater-enabled `.app.tar.gz` without production signing secrets and checks that the archive is generated. It does not verify a production signature, so keep signed-release acceptance pending until a native signed run confirms both the archive and its signature.
+- Every pull request targeting `main` gets the **Release PR macOS updater bundle smoke** status check. For `release/*` branches, it waits up to 120 minutes for the smoke run with the same pull request number, head SHA, and base SHA, and requires both `Build x86_64-apple-darwin` and `Build aarch64-apple-darwin` to pass. A missing run, a failed job, or a run that does not finish before the timeout fails the gate.
+- The gate rejects a release PR that changes the build inputs it trusts, so such a PR is blocked rather than re-verified. This covers the Rust sources and manifests under `src-tauri/`, lockfiles, Vite and TypeScript config, `src/`, `static/`, `locales/`, `src-tauri/capabilities/`, `src-tauri/icons/`, `src-tauri/resources/`, the scripts the smoke run executes, and the smoke workflow itself. The exact list is in the gate's code. In `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.lock`, only the version fields that release preparation sets may change. If a required input is missing or a commit SHA cannot be resolved, the gate fails rather than passing.
+- The **Branch default** ruleset requires these status checks: `Rust checks and tests`, `UI and i18n`, `quality`, `Playwright browser tests`, `dependencies`, `actionlint`, and **Release PR macOS updater bundle smoke**. A repository administrator manages that ruleset. Do not require the two macOS smoke jobs directly; the gate is the only macOS-related required check.
+- Before creating a release tag, run the **Windows release workspace** workflow on `main`. It runs the normalized-workspace preparation used by signed releases on native Windows x64 and ARM64 runners, without signing secrets or package builds. Require both architecture jobs to pass before you tag.
+- The six-target updater build jobs and the **Approve release builds** job wait on the `release` environment. One approval releases both the updater build and the Store MSIX build. The **Approve accepted draft release** job uses the same environment, and the **Publish accepted draft release** job performs publication.
+- The six-target manifest may include macOS Intel, but its runtime and updater support remain unverified and deferred.
+- Keep signing keys in the approved GitHub Actions secrets. Never commit private signing material or generate or replace a production key in CI. A Tauri updater signature verifies the update payload and does not replace platform publisher signing. Store delivery uses a separate Microsoft certification process.
 
 ## Microsoft Store
 
