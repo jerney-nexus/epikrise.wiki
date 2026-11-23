@@ -9,6 +9,13 @@
 | `src-tauri/crates/epikrise-llm/` | Provider profiles, the `LlmClient` abstraction, and credential storage |
 | `locales/` | Fluent message catalogs, one folder per language |
 | `scripts/` | Build, packaging, OCR, release, and Windows helper scripts |
+| `.devcontainer/` | Dev container definition and setup scripts |
+| `.github/` | Workflows, issue templates, and the PR template |
+| `docs/` | Privacy policies published with GitHub Pages (Jekyll) |
+| `static/` | Static files copied as-is into the frontend build |
+| `store-assets/` | Microsoft Store listing images and metadata |
+| `tests/` | Vitest unit and tooling tests; Playwright specs in `tests/e2e/` |
+| `src-tauri/capabilities/`, `src-tauri/icons/`, `src-tauri/msix/` | Tauri permission capabilities, application and Store icons, and the Store MSIX manifest |
 | `templates/`, `fixtures/clinical/` | Git-ignored local clinical material; never commit real or realistic content |
 
 The three library crates deliberately have no Tauri dependency. Put business logic there, not in `src-tauri/src/`, so it can be unit-tested without a webview.
@@ -57,4 +64,9 @@ Each crate keeps its unit tests in an inline `mod tests` in `lib.rs`.
 ## Other directories
 
 - `locales/<locale>/app.ftl` holds the UI messages. Message IDs must match across all shipped catalogs. See [Localization](Localization).
-- `scripts/` contains the Bash and PowerShell helpers that the `pnpm` scripts call, including OCR preparation and the Windows and Store packaging scripts. See [Installers](Installers) and [Cross-Platform Builds](Cross-Platform-Builds).
+- `scripts/` contains the Bash, PowerShell, and Node helpers that the `pnpm` scripts call, including OCR preparation and the Windows and Store packaging scripts. See [Installers](Installers) and [Cross-Platform Builds](Cross-Platform-Builds).
+- `tests/` holds the Vitest tests (`*.test.ts`, with `*.integration.test.ts` run by the integration config). Playwright browser specs live in `tests/e2e/`. See [Testing](Testing).
+- `store-assets/` holds per-locale Store screenshots (`de`, `en`, `es`, `fr`, `it`), the `source/` background image, and `base-metadata.json`. `scripts/generate-store-assets.mjs` builds them. See [Cross-Platform Builds](Cross-Platform-Builds).
+- `docs/` holds the privacy policies in five languages and `_config.yml` for GitHub Pages.
+- `static/` holds the favicon and SVG/PNG images copied as-is into the frontend build.
+- `src-tauri/icons/` is referenced by `tauri.conf.json`. `src-tauri/msix/AppxManifest.xml` is used by the Store packaging scripts (`scripts/store-msix.mjs`). `src-tauri/capabilities/default.json` holds the Tauri permission capabilities.
