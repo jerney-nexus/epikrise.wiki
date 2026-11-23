@@ -112,7 +112,9 @@ This checks that the release is published, that every `latest.json` platform URL
 - Record updater test results separately from the release, as described in step 7.
 - Store delivery uses a separate Microsoft certification process. See [CONTRIBUTING.md](https://github.com/jerney-nexus/epikrise/blob/main/CONTRIBUTING.md#release-and-update-workflow).
 
-## Microsoft Store submission
+## Microsoft Store
+
+### Microsoft Store submission
 
 The Store package is separate from the signed release, the NSIS installer, and the direct-release updater. It is never installed by the direct updater, and the Store build has no updater code or update checks. Microsoft manages Store updates.
 
@@ -123,7 +125,7 @@ The Store package is separate from the signed release, the NSIS installer, and t
 5. Microsoft signs submitted packages and runs certification. Creating the MSIX or `.msixbundle` and passing the identity and content checks do not establish certification. Record the certification outcome and any reviewer questions in the related issue.
 6. Test the Store package on a clean Windows install. Record the Windows version and WebView2 runtime status. The package does not bundle WebView2, so the device must already have the Evergreen Runtime.
 
-## Microsoft Store setup
+### Microsoft Store setup
 
 Complete this once before the first automated submission:
 
@@ -134,11 +136,11 @@ Complete this once before the first automated submission:
 
 The Store jobs run on `windows-latest`, following the Microsoft GitHub Actions example. The upload job uses PowerShell and stops on the first failing `msstore` command.
 
-## Partner Center certificate
+### Partner Center certificate
 
 The Store workflows authenticate to Partner Center with a self-signed certificate instead of a client secret. The certificate expires 24 months after creation, and the workflows fail once it does. Record its expiry date (shown in the `NotAfter` field below) and set a reminder at least 30 days before it.
 
-### Create the certificate (Windows PowerShell)
+#### Create the certificate (Windows PowerShell)
 
 ```powershell
 $dir = "$env:USERPROFILE\epikrise-msstore"
@@ -150,7 +152,7 @@ $cert = New-SelfSignedCertificate -Subject "CN=epikrise-msstore" `
 $cert | Select-Object Subject, Thumbprint, NotAfter
 ```
 
-### Export the public certificate and upload it to Entra
+#### Export the public certificate and upload it to Entra
 
 ```powershell
 Export-Certificate -Cert $cert -FilePath "$dir\epikrise-msstore.cer"
@@ -158,7 +160,7 @@ Export-Certificate -Cert $cert -FilePath "$dir\epikrise-msstore.cer"
 
 In the Entra admin center, open the app registration used for Partner Center (its client ID is `AZURE_AD_APPLICATION_CLIENT_ID`), go to **Certificates & secrets → Certificates → Upload certificate**, and upload `epikrise-msstore.cer`. Keep any older certificate until the new one has passed a workflow run.
 
-### Export the PFX for CI
+#### Export the PFX for CI
 
 ```powershell
 $pfxPassword = Read-Host -AsSecureString "PFX password"
@@ -168,7 +170,7 @@ Export-PfxCertificate -Cert $cert -FilePath "$dir\epikrise-msstore.pfx" -Passwor
 
 A valid PFX prints `30-82-xx-xx-02-01-03`, where `xx-xx` is the length. A `.cer` file prints `30-82-xx-xx-30-82` instead; if you see that, repeat the export. Never commit the PFX or the password.
 
-### Set the CI secrets
+#### Set the CI secrets
 
 Encode the PFX as one line and copy it to the clipboard:
 
@@ -178,7 +180,7 @@ Encode the PFX as one line and copy it to the clipboard:
 
 Paste it into the `AZURE_AD_CERTIFICATE_PFX_BASE64` secret of the `store-partner-center` environment. Set `AZURE_AD_CERTIFICATE_PASSWORD` to the password entered above.
 
-### Test locally
+#### Test locally
 
 Import the PFX into the current user's certificate store, then run the read-only checks, substituting the new certificate's thumbprint:
 
@@ -190,7 +192,7 @@ msstore info
 
 Do not run `updateMetadata`, `publish`, or `submission publish` as a test.
 
-### Finish the renewal
+#### Finish the renewal
 
 1. Run **Store base metadata** (manual dispatch) and confirm it passes with the new secrets.
 2. Delete the old certificate from the Entra app registration.
