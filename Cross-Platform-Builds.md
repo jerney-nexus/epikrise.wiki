@@ -32,7 +32,13 @@ Partner Center accepts one `.msixbundle` that contains the x64 and ARM64 Store p
    makeappx.exe bundle /d C:\StoreBundle /p C:\StoreBundle\Epikrise_<version>.msixbundle /bv <version>
    ```
 
-   If `makeappx.exe` is not on `PATH`, call it by its full SDK path with PowerShell's call operator, for example `& "C:\Program Files (x86)\Windows Kits\10\bin\<sdk-version>\x64\makeappx.exe" bundle /d C:\StoreBundle /p C:\StoreBundle\Epikrise_<version>.msixbundle /bv <version>`. The script `scripts/package-store-msix.ps1` searches the same SDK location and prefers the newest version.
+   If `makeappx.exe` is not on `PATH`, call it by its full SDK path with PowerShell's call operator:
+
+   ```powershell
+   & "C:\Program Files (x86)\Windows Kits\10\bin\<sdk-version>\x64\makeappx.exe" bundle /d C:\StoreBundle /p C:\StoreBundle\Epikrise_<version>.msixbundle /bv <version>
+   ```
+
+   The script `scripts/package-store-msixbundle.ps1` searches the same SDK location and prefers the newest version.
 
 4. Confirm the output file exists. The bundle is unsigned. Microsoft signs submitted Store packages, as described above.
 

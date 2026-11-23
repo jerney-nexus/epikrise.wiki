@@ -20,4 +20,3 @@ pnpm crowdin:download              # extracts locales/{fr,es,it}/app.ftl
 
 The same commands are available as "Epikrise: Crowdin ..." tasks in `.vscode/tasks.json`.
 
-A download ran cleanly and changed no repo files. A synthetic `ui-provider-rejected` translation confirmed that `{ $status }` survives Crowdin storage, and it was deleted afterwards.
