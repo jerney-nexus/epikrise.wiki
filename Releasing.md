@@ -7,7 +7,7 @@ Epikrise uses [Calendar Versioning](https://calver.org). Versions use unpadded C
 - Work from a clean checkout of `main`, with everything you want released merged into it.
 - Make sure user-visible changes have entries under `## [Unreleased]` in [CHANGELOG.md](https://github.com/jerney-nexus/epikrise/blob/main/CHANGELOG.md).
 - Have an authenticated GitHub CLI (`gh auth status`) and the pinned `git-cliff` 2.10.1 for local preparation. Install it with `cargo install git-cliff --version 2.10.1 --locked`. The local command checks this version before it writes any file.
-- The **Release preparation** workflow opens its pull request with a GitHub App token, not `GITHUB_TOKEN`, because pull requests opened with `GITHUB_TOKEN` do not reliably trigger the **Release PR macOS updater bundle gate**. The repository needs the `RELEASE_APP_CLIENT_ID` secret (the App's Client ID, not its numeric App ID) and the `RELEASE_APP_PRIVATE_KEY` secret. The App must be installed on this repository with **Contents** and **Pull requests** read and write permissions.
+- The release GitHub App must be configured (`RELEASE_APP_CLIENT_ID`, `RELEASE_APP_PRIVATE_KEY`). See [GitHub Actions](GitHub-Actions#release-preparation).
 
 ## 1. Prepare the release
 
@@ -72,7 +72,7 @@ Pushing the `v*` tag starts the **Signed updater release** workflow.
 
 ## 6. Wait for the draft release
 
-The signed-release workflow builds signed bundles for each target, stages the assets and signatures, generates `latest.json`, and creates a **draft** release. Nothing is published yet.
+The **Signed updater release** workflow builds the packages, stages them, and creates a **draft** release. Nothing is published yet. See [GitHub Actions](GitHub-Actions#signed-updater-release).
 
 Check the draft's assets, signatures, `latest.json`, and target URLs:
 
@@ -113,29 +113,27 @@ This checks that the release is published, that every `latest.json` platform URL
 
 ## Release and update workflow
 
+Rules for versioning, the updater, and the release gate. Workflow mechanics are in [GitHub Actions](GitHub-Actions).
+
 ### Versioning
 
-- Derive a different version representation (for Cargo, Tauri, installers, or the updater protocol) only for that build or package input. Published versions and tags stay immutable.
+- Derive other version representations (Cargo, Tauri, installers, updater protocol) only for that build or package input. Published versions and tags stay immutable.
 
 ### Updater
 
-- The default Tauri configuration leaves updater support disabled. The public key is in `src-tauri/tauri.release.conf.json`.
-- The **Signed updater release** workflow needs the `TAURI_SIGNING_PRIVATE_KEY` secret, plus `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if the key is encrypted.
-- Only the Linux AppImage is an updater target. The `.deb` and `.rpm` packages are built with `features: []` and `--no-sign`, so they have no `.sig`. Package-managed installs are owned by dpkg or rpm, and an in-place update would bypass the package database. Do not add them to updater acceptance checks.
-- **Release PR macOS updater bundle smoke** builds the updater-enabled `.app.tar.gz` on native Intel and Apple Silicon runners, without production signing secrets. It checks that the archive exists but does not verify a production signature. Keep signed-release acceptance pending until a native signed run confirms both the archive and its signature.
+- Only the Linux AppImage is an updater target. The `.deb` and `.rpm` packages are package-managed, so an in-place update would bypass the package database. Do not add them to updater acceptance checks.
+- A passing macOS smoke run does not verify a production signature. Keep signed-release acceptance pending until a native signed run confirms both the archive and its signature.
 
 ### Release PR gate
 
-- Every pull request targeting `main` gets the **Release PR macOS updater bundle smoke** status check.
-- For `release/*` branches, the gate waits up to 120 minutes for the smoke run with the same pull request number, head SHA, and base SHA. It requires both `Build x86_64-apple-darwin` and `Build aarch64-apple-darwin` to pass. A missing run, a failed job, or a run that does not finish before the timeout fails the gate.
-- The gate blocks a release PR that changes trusted build inputs rather than re-verifying it. These include the Rust sources and manifests under `src-tauri/`, lockfiles, Vite and TypeScript config, `src/`, `static/`, `locales/`, `src-tauri/capabilities/`, `src-tauri/icons/`, `src-tauri/resources/`, the scripts the smoke run executes, and the smoke workflow itself. The exact list is in the gate's code. In `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.lock`, only the version fields that release preparation sets may change. If a required input is missing or a commit SHA cannot be resolved, the gate fails.
-- The **Branch default** ruleset requires `Rust checks and tests`, `UI and i18n`, `quality`, `Playwright browser tests`, `dependencies`, `actionlint`, and **Release PR macOS updater bundle smoke**. A repository administrator manages the ruleset. Do not require the two macOS smoke jobs directly; the gate is the only macOS-related required check.
+- Every pull request to `main` must pass **Release PR macOS updater bundle smoke**. It is the only macOS-related required check. Details are in [GitHub Actions](GitHub-Actions#release-pr-macos-updater-bundle-gate).
+- The gate blocks a release PR that changes trusted build inputs, rather than re-verifying it. Only the version fields that release preparation sets may change in `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.lock`.
 
 ### Signing and approvals
 
-- The **Windows release workspace** workflow prepares the normalized workspace used by signed releases, on native Windows x64 and ARM64 runners, without signing secrets or package builds.
-- The six-target updater build jobs and **Approve release builds** wait on the `release` environment. One approval releases both the updater build and the Store MSIX build.
-- Keep signing keys in the approved GitHub Actions secrets. Never commit private signing material or generate or replace a production key in CI. A Tauri updater signature verifies the update payload; it does not replace platform publisher signing.
+- Keep signing keys in the approved GitHub Actions secrets. Never commit private signing material or generate or replace a production key in CI.
+- One approval in the `release` environment releases both the updater build and the Store MSIX build.
+- A Tauri updater signature verifies the update payload. It does not replace platform publisher signing.
 
 ## Microsoft Store
 
@@ -157,49 +155,25 @@ Complete these steps before the first automated submission.
 5. Add every locale from [`store-assets/base-metadata.json`](https://github.com/jerney-nexus/epikrise/blob/main/store-assets/base-metadata.json) to the Partner Center listings (currently `de-ch`, `en-us`, `fr-fr`, `it-it`, `es-es`), then upload the listing images for each by hand. **Store metadata** fails for any locale missing from the submission.
 6. Generate the poster and superhero images with `pnpm store:assets`, or pass locale folders to regenerate a subset (for example `pnpm store:assets fr it`). Without arguments, the generator also writes the language-neutral packaging icon. It needs ImageMagick's `convert` on `PATH` and uses the Liberation Serif font. The dev container installs the font but not ImageMagick.
 
-The Store jobs run on `windows-latest`, following the Microsoft GitHub Actions example. The upload job uses PowerShell and stops on the first failing `msstore` command.
+The Store submission and metadata jobs run on `windows-latest`. The MSIX bundle job runs on `windows-2025`. See [GitHub Actions](GitHub-Actions#store-submission-packages) for the job details.
 
 ### Submission workflow
 
-Each release goes through these stages in order.
+The first submission and any manual resubmission are done by hand in Partner Center. After that, the workflows run in this order:
 
-1. **Attach packages to the draft release.** The signed release run attaches the unsigned x64 and ARM64 MSIX packages and the `.msixbundle` before **Approve accepted draft release**, so they publish with the release.
-   - The reusable `.github/workflows/store-msix.yml` builds the packages once, so the uploaded bundle is the one the release gate checked.
-   - The `stage` job checks the bundle's SHA-256 file, verifies its provenance attestation with `gh attestation verify`, and generates package manifests with `stage-store-release`.
-2. **Verify the published assets.** **Store submission packages** waits for the published release, then checks:
-   - the SHA-256 files and provenance manifests;
-   - the `.msixbundle` attestation, before submission;
-   - a byte-for-byte match of the published bundle, checksum, packages, and manifests against the verified workflow artifacts.
-   - To check an asset yourself: `gh attestation verify <file> --repo jerney-nexus/epikrise`.
-3. **Submit to Partner Center.** The `submit` job waits for approval in the `store-partner-center` environment. Approve it only after the signed release is verified. Then the job:
-   - runs the version guard (`scripts/check-store-version.mjs`), which compares the release version with every package version in the current submission and fails if the release does not advance past them. It fails closed if it cannot read package versions from `msstore submission get`, so the first submission must be done by hand;
-   - uploads the bundle with `msstore publish --noCommit`, then commits it with `msstore submission publish`;
-   - waits for Partner Center to report `Published` (`scripts/wait-store-submission.mjs` polls about once a minute for up to 300 minutes; `msstore submission poll` is not used because it returns early with the last published submission).
-   - The job does not change the listing. The new draft keeps the last published listing, so a missing locale or screenshot cannot block a package.
-4. **Sync the listing.** After a successful **Store submission packages** run, **Store metadata** (`.github/workflows/store-metadata.yml`) runs automatically and waits for approval in the `store-partner-center-metadata` environment. It:
-   - copies text and images from `store-assets/base-metadata.json` into the submission, keeping its packages, and sends it with `msstore submission updateMetadata`, which replaces the whole submission;
-   - reads the listings back and compares every base text field, failing before any commit on a mismatch;
-   - never commits on an automatic run, so the draft stays for you to review in Partner Center.
-5. **Refresh the base-metadata snapshot.** `store-assets/base-metadata.json` is a snapshot of the live listing. Keep it current:
-   - After a dispatched **Store metadata** run with `commit` publishes, **Store base metadata** runs automatically and opens a pull request that replaces the file. Merge it before the next **Store metadata** run, or that run pushes the older file.
-   - After a listing change made outside this workflow, dispatch **Store base metadata** (`.github/workflows/store-base-metadata.yml`). It removes the `FileUploadUrl` values, uploads the `epikrise-store-base-metadata` artifact, and opens a pull request on `chore/store-base-metadata`.
-   - This job uses the release GitHub App token (`RELEASE_APP_CLIENT_ID`, `RELEASE_APP_PRIVATE_KEY`), not Partner Center credentials. Review the diff before merging, because merging a stale snapshot overwrites unmerged listing changes.
-6. **Certify and test.** Microsoft signs the submitted packages and runs certification. Building the MSIX and passing the identity and content checks do not establish certification. Record the outcome and any reviewer questions in the related issue. On a clean Windows install, record the Windows version and WebView2 status. The package does not bundle WebView2, so the device needs the Evergreen Runtime.
-
-### Dispatch options
-
-- **Store metadata**:
-  - `commit` commits the submission and waits for certification.
-  - `dry_run` uploads the merged submission (without upload URLs) as an artifact only.
+1. **Packages attached to the draft release.** The signed release run attaches the unsigned MSIX packages and the `.msixbundle` before **Approve accepted draft release**. See [GitHub Actions](GitHub-Actions#store-msix-packages).
+2. **Store submission packages** verifies the published assets and submits the bundle to Partner Center after approval in `store-partner-center`. Approve only after the signed release is verified. The version guard fails if the release does not advance past the current submission. See [GitHub Actions](GitHub-Actions#store-submission-packages).
+3. **Store metadata** syncs the listing from `store-assets/base-metadata.json` after approval in `store-partner-center-metadata`. Automatic runs never commit, so review the draft in Partner Center. Dispatch it with `commit` to publish, or with `dry_run` to check without changes. See [GitHub Actions](GitHub-Actions#store-metadata).
+4. **Store base metadata** refreshes the snapshot in `store-assets/base-metadata.json`. Merge the pull request it opens before the next **Store metadata** run. See [GitHub Actions](GitHub-Actions#store-base-metadata).
+5. **Certify and test.** Microsoft signs the packages and runs certification. Building the MSIX does not establish certification. On a clean Windows install, record the Windows version and WebView2 status. The package does not bundle WebView2, so the device needs the Evergreen Runtime.
 
 ### Failure and recovery
 
-- **Store metadata** fails before changing anything if the submission is in certification or publishing, a base locale is missing, or a base image is not `Uploaded`. It does not update an unchanged listing.
-- With `commit`, it commits an existing `PendingCommit` draft whose listing already matches, which recovers a draft from an earlier run. It never republishes an unchanged `Published` submission.
-- A failed upload leaves the signed release assets unaffected. To recover, fix the cause, remove any draft left in Partner Center, and rerun the job. A leftover draft with the same version blocks the guard, so remove it first.
-- A draft left by **Store metadata** blocks the next bundle upload until you commit or delete it in Partner Center.
-- If a listing problem caused the failure, fix it in Partner Center and rerun **Store metadata**.
-- The first submission and any manual resubmission are done by hand in Partner Center.
+- **Store metadata** stops before changing anything if the submission is in certification or publishing, a base locale is missing, or a base image is not `Uploaded`.
+- A draft left in Partner Center blocks the next upload until you commit or delete it. A leftover draft with the same version blocks the version guard.
+- A failed upload does not affect the signed release assets. Fix the cause, remove any leftover draft, and rerun the job.
+- Listing problems: fix them in Partner Center, then rerun **Store metadata**.
+
 
 ### Partner Center certificate
 

@@ -10,7 +10,7 @@
 | `locales/` | Fluent message catalogs, one folder per language |
 | `scripts/` | Build, packaging, OCR, release, and Windows helper scripts |
 | `.devcontainer/` | Dev container definition and setup scripts |
-| `.github/` | Workflows, issue templates, and the PR template |
+| `.github/` | Workflows (see [GitHub Actions](GitHub-Actions)), issue templates, and the PR template |
 | `docs/` | Privacy policies published with GitHub Pages (Jekyll) |
 | `static/` | Static files copied as-is into the frontend build |
 | `store-assets/` | Microsoft Store listing images and metadata |

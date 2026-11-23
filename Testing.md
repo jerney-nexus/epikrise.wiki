@@ -62,6 +62,9 @@ The tests use synthetic IPC, event, and clipboard fixtures and reject unexpected
 
 ## Continuous integration
 
-In CI, the workflow linting is done by the `raven-actions/actionlint` action in the `actionlint` job of `quality-checks.yml`, and shell scripts are linted by `pnpm lint:shell` in the `quality` job. `pnpm lint:actions` remains available for local use.
+CI runs these checks, defined in [GitHub Actions](GitHub-Actions#release-quality-checks) and [GitHub Actions](GitHub-Actions#frontend-tests):
 
-CI installs PowerShell and runs `pnpm test:integration` in the "UI and i18n" job of the "Frontend tests" workflow after the UI and i18n tests.
+- Workflow linting (`actionlint`) and shell linting (`pnpm lint:shell`) in the release quality checks.
+- `pnpm test:integration` in the "UI and i18n" job, after the UI and i18n tests, with PowerShell installed.
+
+`pnpm lint:actions` remains available for local use.

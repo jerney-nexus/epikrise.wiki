@@ -5,6 +5,7 @@ Longer guides for Epikrise. The project [README](https://github.com/jerney-nexus
 - [Project Layout](Project-Layout): what each source directory and Rust crate contains.
 - [Installers](Installers): macOS, Linux, and Windows installers, native Windows x64 and ARM64 builds, and the Dev Container cross-build.
 - [Cross-Platform Builds](Cross-Platform-Builds): the manual Desktop builds workflow and the Store `.msixbundle`.
+- [GitHub Actions](GitHub-Actions): every workflow in the repository, its triggers, and its required checks.
 - [Troubleshooting](Troubleshooting): macOS Gatekeeper quarantine and Linux credential storage.
 - [Testing](Testing): test suites, local Rust tools, coverage, integration and browser tests, and CI checks.
 - [Localization](Localization): startup dialog locale resolution and Crowdin translation review.
