@@ -10,16 +10,6 @@ The command requires a clean worktree, the current branch or tag pushed to `orig
 
 Windows jobs use native Windows runners; the human-only Linux cross-build setup is rejected in CI. The CI builds are unsigned and unnotarized: Windows SmartScreen and macOS Gatekeeper may warn or block installation. This workflow does not publish releases or use the separate direct-release updater configuration. The MSIX artifact uses the reserved `JerneyNexus.Epikrise` identity and the `year.month.patch.0` Store package version. It is unsigned and intended for Partner Center submission, not local installation or direct sideloading; the Store package does not bundle the WebView2 Evergreen Runtime. Use the NSIS `.exe` for local installation, since it includes the offline WebView2 installer. For the Store submission process, see [Releasing](Releasing#microsoft-store-submission).
 
-### macOS Gatekeeper note
-
-On macOS, copy `Epikrise.app` from the mounted image to `/Applications` first. If Gatekeeper then reports that the app is damaged and refuses to open, and you trust the artifact's source (verify its published SHA-256 checksum when available), remove the quarantine attribute from this app bundle:
-
-```sh
-xattr -dr com.apple.quarantine /Applications/Epikrise.app
-```
-
-This removes download quarantine only from Epikrise; it does not disable Gatekeeper globally. Only use this workaround for an artifact you trust.
-
 ## Contributor details
 
 The manual **Desktop builds** workflow produces six target-specific packages: Linux x64 and ARM64 (`.deb`, `.rpm`, AppImage), macOS x64 and ARM64 (`.dmg`), and Windows x64 and ARM64 (NSIS `.exe` with offline WebView2). Linux and macOS use native GitHub-hosted runners. Windows jobs run on Windows GitHub-hosted runners and use the native Windows build wrapper described in [Installers](Installers#windows-installers); they do not use the Dev Container or `cargo-xwin`. OCR sidecars are built from pinned source archives, and downloaded source/PDFium files are checksum-verified. Native Linux OCR is statically linked; macOS OCR links its third-party dependencies statically and checks that remaining dynamic libraries are provided by macOS.

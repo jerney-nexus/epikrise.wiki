@@ -6,5 +6,6 @@ Longer guides for Epikrise. The project README and [docs](https://github.com/jer
 - [Installers](Installers): macOS, Linux, and Windows installers, and the Dev Container cross-build.
 - [Installers](Installers#windows-installers): prerequisites and commands for native Windows x64 and ARM64 builds.
 - [Cross-Platform Builds](Cross-Platform-Builds): the manual Desktop builds workflow and the Store `.msixbundle`.
+- [Troubleshooting](Troubleshooting): macOS Gatekeeper quarantine and Linux credential storage.
 - [Testing](Testing): full test suite, coverage, and focused checks.
 - [Releasing](Releasing): release steps for maintainers, including Microsoft Store setup.

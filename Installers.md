@@ -24,16 +24,6 @@ pnpm tauri build
 
 This creates AppImage, Debian (`.deb`), and RPM packages under `src-tauri/target/host-<host-triple>/release/bundle/`.
 
-### Linux Credential Storage
-
-Epikrise stores provider credentials in the desktop's Secret Service keyring. Some lightweight desktop installations, including Lubuntu, may not include a keyring service by default. On Debian or Ubuntu, install GNOME Keyring and Seahorse if needed:
-
-```sh
-sudo apt install gnome-keyring seahorse
-```
-
-GNOME Keyring provides the Secret Service backend; Seahorse is the graphical tool for managing its stored passwords. Make sure the keyring service starts with your desktop session before using credential storage in Epikrise.
-
 ## Windows Installers
 
 Build on a native Windows x64 or ARM64 host that matches the target architecture. Use PowerShell (regular PowerShell or Command Prompt is enough); the build wrapper locates Visual Studio and initializes its developer environment itself. Do not use WSL or the Dev Container for a native Windows build. The [Dev Container cross-build](#dev-container-cross-build) is the only cross-build path, and it is limited to unsigned diagnostic NSIS installers.
