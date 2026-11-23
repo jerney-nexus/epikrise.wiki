@@ -2,7 +2,7 @@ Build each installer on the matching host platform. Local builds are unsigned un
 
 ## macOS Installers
 
-Build on macOS after installing the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) and Tesseract with German, English, French, Italian, and Spanish language data. See [Local native setup](https://github.com/jerney-nexus/epikrise/blob/main/CONTRIBUTING.md#local-native-setup) for OCR setup details:
+Build on macOS after installing the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) and Tesseract with German, English, French, Italian, and Spanish language data. See [Development Setup](Development-Setup) for the OCR setup details:
 
 ```sh
 pnpm tauri build
@@ -28,7 +28,7 @@ Build on a native Windows x64 or ARM64 host that matches the target architecture
 
 ### Prerequisites
 
-- Node.js 22 and Corepack. The repository pins pnpm `12.15.0`.
+- Node.js 22, Corepack, and the pnpm setup described in [Development Setup](Development-Setup).
 - Rust for the Windows host architecture with the MSVC toolchain. On ARM64, `rustc -vV` must report `host: aarch64-pc-windows-msvc`; on x64 it must report `host: x86_64-pc-windows-msvc`.
 - Windows ARM64 builds also need `clang.exe` for the locked `ring` dependency. In Visual Studio Installer, select **C++ Clang tools for Windows** under **Desktop development with C++**. The build wrapper searches Visual Studio's LLVM tools and adds the compiler to `PATH`.
 - Visual Studio or Visual Studio Build Tools. In Visual Studio Installer, select **Desktop development with C++**, the Windows SDK, and the MSVC C++ compiler, headers, and libraries for the host architecture. On ARM64, make sure the native ARM64 C++ tools are selected; x64-emulated tools are not sufficient. The Visual Studio Installer's `vswhere.exe` and `VC\Auxiliary\Build\vcvarsall.bat` must be present. See the [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/#windows) and [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/).
