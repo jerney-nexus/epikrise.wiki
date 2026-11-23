@@ -123,8 +123,6 @@ This checks that the release is published, that every `latest.json` platform URL
 - The **Signed updater release** workflow needs the `TAURI_SIGNING_PRIVATE_KEY` secret, plus `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if the key is encrypted.
 - Only the Linux AppImage is an updater target. The `.deb` and `.rpm` packages are built with `features: []` and `--no-sign`, so they have no `.sig`. Package-managed installs are owned by dpkg or rpm, and an in-place update would bypass the package database. Do not add them to updater acceptance checks.
 - **Release PR macOS updater bundle smoke** builds the updater-enabled `.app.tar.gz` on native Intel and Apple Silicon runners, without production signing secrets. It checks that the archive exists but does not verify a production signature. Keep signed-release acceptance pending until a native signed run confirms both the archive and its signature.
-- The six-target Desktop builds workflow is an unsigned diagnostic contract and does not publish releases.
-- The six-target manifest may include macOS Intel, but its runtime and updater support remain unverified and deferred.
 
 ### Release PR gate
 
@@ -166,7 +164,7 @@ The Store jobs run on `windows-latest`, following the Microsoft GitHub Actions e
 Each release goes through these stages in order.
 
 1. **Attach packages to the draft release.** The signed release run attaches the unsigned x64 and ARM64 MSIX packages and the `.msixbundle` before **Approve accepted draft release**, so they publish with the release.
-   - The reusable `.github/workflows/store-msix.yml` builds the packages once, so the uploaded bundle is the one the release gate checked. The six-target diagnostic workflow is not used for Store packages.
+   - The reusable `.github/workflows/store-msix.yml` builds the packages once, so the uploaded bundle is the one the release gate checked.
    - The `stage` job checks the bundle's SHA-256 file, verifies its provenance attestation with `gh attestation verify`, and generates package manifests with `stage-store-release`.
 2. **Verify the published assets.** **Store submission packages** waits for the published release, then checks:
    - the SHA-256 files and provenance manifests;
@@ -193,7 +191,6 @@ Each release goes through these stages in order.
 - **Store metadata**:
   - `commit` commits the submission and waits for certification.
   - `dry_run` uploads the merged submission (without upload URLs) as an artifact only.
-- **Desktop builds** with `previous_store_version` builds packages before the release is published. Set it to the last submitted version; the build rejects a version that does not advance. See [Manually building the Store `.msixbundle`](Cross-Platform-Builds#manually-building-the-store-msixbundle).
 
 ### Failure and recovery
 
