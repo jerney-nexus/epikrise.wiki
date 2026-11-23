@@ -20,7 +20,7 @@ Windows jobs in this workflow use native Windows runners; the manual Linux cross
 
 Separately from the NSIS installers, the reusable `store-msix` job (called by both Desktop builds and the signed release) builds an unsigned, architecture-specific MSIX for each Windows architecture. These MSIX files are for Partner Center submission only, use the reserved Store identity, are versioned as `year.month.patch.0`, and are not the local installation path. The upload, listing sync, and certification steps are in [Releasing](Releasing#microsoft-store-submission). The Store upload does not depend on the six-target NSIS build matrix. When dispatching Desktop builds directly, provide `previous_store_version` if a prior Store submission exists so the build rejects a non-advancing version. To package the x64 and ARM64 MSIX files for Partner Center, see [Building the Store `.msixbundle`](#building-the-store-msixbundle).
 
-Build artifacts are unsigned and macOS packages are not notarized. Expect SmartScreen/Gatekeeper warnings or installation restrictions; do not distribute them into a clinical environment as trusted installers. The workflow creates diagnostic artifacts; it does not publish releases or configure updates.
+Build artifacts are unsigned and macOS packages are not notarized. Expect SmartScreen/Gatekeeper warnings or installation restrictions (see [Troubleshooting](Troubleshooting#macos-gatekeeper-note) for the macOS quarantine workaround); do not distribute them into a clinical environment as trusted installers. The workflow creates diagnostic artifacts; it does not publish releases or configure updates.
 
 ### Building the Store `.msixbundle`
 
