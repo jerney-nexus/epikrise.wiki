@@ -8,7 +8,7 @@ Tauri updater artifacts require their own signature. This signature verifies the
 
 On Linux, only the AppImage supports direct-release updates. Debian (`.deb`) and RPM packages are built without the updater, so they report updates as unavailable. Package-managed installs are owned by dpkg or rpm; replacing their files in place would bypass the package database. Update those installs through the system package manager or a future package repository.
 
-Tauri must be able to find `cargo` on `PATH`. If the build fails while running `cargo metadata` with “No such file or directory”, see the [local Rust setup instructions](https://github.com/jerney-nexus/epikrise/blob/main/CONTRIBUTING.md#local-native-setup).
+Tauri must be able to find `cargo` on `PATH`. If the build fails while running `cargo metadata` with “No such file or directory”, see the [local Rust setup instructions](https://github.com/jerney-nexus/epikrise/wiki/Development-Setup#local-native-setup).
 
 ## Templates
 
