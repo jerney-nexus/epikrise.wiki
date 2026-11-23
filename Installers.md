@@ -38,29 +38,9 @@ GNOME Keyring provides the Secret Service backend; Seahorse is the graphical too
 
 ### Local Windows build
 
-Build on a matching native Windows host. Full prerequisites, Tesseract language data setup, and troubleshooting are in [Windows native build](Windows-Native-Build).
+Build on a matching native Windows host from PowerShell at the repository root. Prerequisites, the Node, pnpm, and Rust setup, Tesseract language data, and troubleshooting are in [Windows native build](Windows-Native-Build).
 
-From the repository root in PowerShell:
-
-```powershell
-$pnpmShimDir = Join-Path $env:LOCALAPPDATA 'Epikrise\corepack'
-New-Item -ItemType Directory -Path $pnpmShimDir -Force | Out-Null
-corepack.cmd enable --install-directory $pnpmShimDir pnpm
-$env:Path = "$pnpmShimDir;$env:Path"
-
-node --version
-pnpm.cmd --version
-rustc -vV
-pnpm.cmd install --frozen-lockfile
-$env:EPIKRISE_TESSDATA_DIR = 'C:\Program Files\Tesseract-OCR\tessdata'
-Test-Path (Join-Path $env:EPIKRISE_TESSDATA_DIR 'deu.traineddata')
-Test-Path (Join-Path $env:EPIKRISE_TESSDATA_DIR 'eng.traineddata')
-Test-Path (Join-Path $env:EPIKRISE_TESSDATA_DIR 'fra.traineddata')
-Test-Path (Join-Path $env:EPIKRISE_TESSDATA_DIR 'ita.traineddata')
-Test-Path (Join-Path $env:EPIKRISE_TESSDATA_DIR 'spa.traineddata')
-```
-
-The version commands should report Node 22 and pnpm 12.15.0. All five `Test-Path` commands must print `True`. Then run one command matching the host architecture.
+Run one command matching the host architecture:
 
 Windows ARM64:
 
@@ -78,9 +58,15 @@ The command produces an unsigned diagnostic installer under `src-tauri/target/ho
 
 ### Dev Container cross-build
 
-From the native Linux ARM64 Dev Container (not Linux x64 or CPU emulation), run `pnpm windows:setup` interactively. The setup script installs `cargo-xwin` if needed, then prompts you to review the Microsoft SDK/CRT license. Typing `ACCEPT` gates downloading the pinned SDK/CRT; it is not required to install `cargo-xwin`. The manual setup path is for local interactive use, not CI; the approved CI setup path is described in [Cross-platform Actions builds](Cross-Platform-Builds).
+Build diagnostic Windows NSIS installers from the native Linux ARM64 Dev Container. CPU emulation and Linux x64 hosts are not supported. The build needs LLVM, CMake, Ninja, NSIS, `cargo-xwin`, and Tauri's NSIS Restart Manager include.
 
-Then explicitly opt in for the current shell and build diagnostic NSIS installers:
+Run setup in an interactive terminal. It installs `cargo-xwin` if needed, then shows the Microsoft SDK/CRT license link. Review the license and type `ACCEPT` to allow downloading the pinned Windows SDK package `10.0.26100` and Visual C++ toolset component `14.44.17.14`. This acceptance gates only that download, not the `cargo-xwin` installation. The interactive path is for local setup; GitHub Actions uses the separate `--ci` path only when `EPIKRISE_WINDOWS_SDK_LICENSE_APPROVED=true`, and the manual setup path is not used in CI.
+
+```sh
+pnpm windows:setup
+```
+
+Then explicitly opt in for the current shell and build one architecture or both:
 
 ```sh
 export EPIKRISE_ALLOW_LINUX_WINDOWS_CROSS_BUILD=true
@@ -89,9 +75,11 @@ pnpm windows:build:arm64
 pnpm windows:build
 ```
 
-This exception is limited to unsigned diagnostic NSIS builds. Release builds, MSI/MSIX, other package selections, generic `pnpm tauri build`, and Actions cross-builds are not supported; normal and release builds remain native. The installers are written under `src-tauri/target/host-<host-triple>/<target>/release/bundle/nsis/`. Each includes the offline WebView2 installer, adding about 127 MB. Initial tool and asset downloads require network access after the opt-in and setup license gate. See [Windows native build](Windows-Native-Build#manual-linux-arm64-cross-build) for details.
+This path is limited to unsigned diagnostic NSIS builds. The scripts reject CI, unsupported hosts, release mode, MSI/MSIX, and other non-NSIS package selections before downloading assets or compiling. Release builds, generic `pnpm tauri build`, and GitHub Actions never cross-compile; they remain native. See [Cross-platform Actions builds](Cross-Platform-Builds) for the Actions path.
 
-Local `pnpm tauri build` compiles Epikrise and OCR for the physical host OS and architecture; native host/target mismatches fail closed. The only cross-build exception is an explicit human Linux x64/ARM64 Windows NSIS build. GitHub Actions and release builds never cross-compile.
+The installers are written under `src-tauri/target/host-<host-triple>/<target>/release/bundle/nsis/`. Each includes the offline WebView2 installer, adding about 127 MB. The first build downloads and verifies the host-matched LLVM-MinGW archive, Tesseract and its dependencies, and PDFium after the setup license gate; later builds reuse isolated host/target caches. Tesseract's CMake TIFF capability probe gets an explicit cross-build result, so no Windows executable runs on Linux. The app's OCR path passes PNG images, so TIFF input is not needed.
+
+A successful cross-build does not verify installation or runtime behavior. For runtime validation, use a native host for each target you intend to support: install and launch the package, verify PDFium loading, run synthetic German and English OCR, check credentials and clipboard, then uninstall. The NSIS installer is configured for offline WebView2 installation in `src-tauri/tauri.windows.conf.json`, so a separate install test without WebView2 is not required. macOS Intel runtime support remains explicitly unverified and deferred.
 
 ### Uninstall
 

@@ -1,6 +1,6 @@
 # Windows native build
 
-Native Windows builds run on matching Windows x64 or ARM64 hosts. Windows cross-builds are not supported here. The separate Linux ARM64 Dev Container cross-build is for diagnostic NSIS installers only.
+Native Windows builds run on matching Windows x64 or ARM64 hosts. Windows cross-builds are not supported here. The separate Linux ARM64 Dev Container cross-build is for diagnostic NSIS installers only; see [Installers](Installers#dev-container-cross-build).
 
 Use PowerShell on Windows x64 to build x64, or on Windows ARM64 to build ARM64. The wrapper initializes Visual Studio for you. Do not use WSL or the Dev Container for a native Windows build.
 
@@ -103,28 +103,3 @@ The first build needs network access to download and checksum-verify the OCR sou
 Build caches are kept between runs: Cargo artifacts live under `src-tauri/target/host-<host-triple>/`, and the native OCR CMake/Ninja build cache lives under `%USERPROFILE%\.cache\epikrise\windows-ocr-native-msvc\`. Cargo reuses outputs that are still up to date; changes to Rust sources, toolchain/profile settings, or build inputs may require affected crates to compile again. The diagnostic profile has just changed to reduce memory, so its first run rebuilds artifacts for the new profile. Avoid `cargo clean` or deleting these cache directories unless you intentionally want a full rebuild.
 
 If compilation reports that `vcruntime.h` cannot be found, the installed MSVC toolset or its C++ headers are missing or inconsistent. Use Visual Studio Installer to add or repair the C++ build tools and Windows SDK for the host architecture, open a new PowerShell window, and rerun the native wrapper.
-
-## Manual Linux ARM64 cross-build
-
-This path builds diagnostic Windows installers, not a native Windows app. Use it only from the native Linux ARM64 Dev Container. It requires LLVM, CMake, Ninja, NSIS, `cargo-xwin`, and Tauri's NSIS Restart Manager include. Do not use CPU emulation. Run setup in an interactive terminal; it installs `cargo-xwin` if needed before displaying the Microsoft SDK/CRT license link. Review the license and type `ACCEPT` to allow downloading the pinned Windows SDK package `10.0.26100` and Visual C++ toolset component `14.44.17.14`. This acceptance gates the SDK/CRT download, not installation of `cargo-xwin`. The interactive path is for local setup; GitHub Actions uses the separate `--ci` path only when `EPIKRISE_WINDOWS_SDK_LICENSE_APPROVED=true`.
-
-```sh
-pnpm windows:setup
-```
-
-Then explicitly opt in to the manual, unsigned diagnostic NSIS cross-build in the current shell. Build one architecture or both:
-
-```sh
-export EPIKRISE_ALLOW_LINUX_WINDOWS_CROSS_BUILD=true
-pnpm windows:build:x64
-pnpm windows:build:arm64
-pnpm windows:build
-```
-
-The build scripts reject CI, unsupported hosts, release mode, MSI/MSIX, and other non-NSIS package selections before downloading assets or compiling. Generic `pnpm tauri build` stays native; signed Windows release builds also remain on their native Windows runner.
-
-Installers are written to `src-tauri/target/host-<host-triple>/<target>/release/bundle/nsis/`. Each includes the offline WebView2 installer, adding about 127 MB. The first cross-build downloads and verifies the host-matched LLVM-MinGW archive, Tesseract, its dependencies, and PDFium after the setup license gate; subsequent builds use isolated host/target caches. Tesseract's CMake TIFF capability probe is given an explicit cross-build result, so no Windows executable is run in Linux. TIFF input is not needed by the app's OCR path, which passes PNG images to Tesseract.
-
-For runtime validation, use a native host for each target whose support you intend to claim: install and launch the package, verify PDFium loading, run synthetic German and English OCR, check credentials and clipboard, then uninstall. A successful cross-build alone does not verify installation or runtime behavior. The NSIS installer is configured for offline WebView2 installation in `src-tauri/tauri.windows.conf.json`; a separate install test starting without WebView2 is not required. macOS Intel runtime support remains explicitly unverified and deferred.
-
-For uninstall testing, use **Settings > Apps > Installed apps > Epikrise > Uninstall**. The NSIS setup executable's same-version maintenance page runs the uninstaller and then continues into setup when its Uninstall option is chosen; that upstream behavior is not a completed uninstall flow.
