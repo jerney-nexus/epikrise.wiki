@@ -1,6 +1,6 @@
 This is the short, ordered checklist for cutting a release. The detailed rules live in [CONTRIBUTING.md](https://github.com/jerney-nexus/epikrise/blob/main/CONTRIBUTING.md#commits-and-changelog) under "Commits and changelog" and "Release and update workflow". Check those sections when a step is unclear.
 
-Versions use unpadded CalVer, `YYYY.M.MICRO` (for example `2026.11.1`). Tags use the same version with a `v` prefix (`v2026.11.1`).
+Epikrise uses [Calendar Versioning](https://calver.org). Versions use unpadded CalVer, `YYYY.M.MICRO` (for example `2026.11.1`), where the final number counts fixes within that month. Tags use the same version with a `v` prefix (`v2026.11.1`).
 
 ## Before you start
 

@@ -55,7 +55,3 @@ Start from [`policy.example.toml`](https://github.com/jerney-nexus/epikrise/blob
 Remote egress authorization is scoped to the case ID, provider adapter, and endpoint; confirming one remote endpoint does not authorize other endpoints in the same case.
 
 The webview CSP restricts network connections to Tauri IPC. The app does not configure clinical-content logging; debug representations of case, extraction, image and chat payloads redact their contents. Production devtools and the context menu are disabled.
-
-## Versioning
-
-Epikrise uses [Calendar Versioning](https://calver.org). Versions follow **`YYYY.M.MICRO`**; for example, `2026.10.0` is the first release of October 2026, and the final number counts fixes within that month.
