@@ -156,4 +156,4 @@ A successful cross-build does not verify installation or runtime behavior. For r
 
 ### Uninstall
 
-To uninstall an installed Windows build, use **Settings > Apps > Installed apps > Epikrise > Uninstall**. The NSIS setup executable's same-version maintenance page runs the uninstaller and then continues into setup when its Uninstall option is chosen, so that option does not complete an uninstall.
+To uninstall an installed Windows build, use **Settings > Apps > Installed apps > Epikrise > Uninstall**. Running the NSIS setup executable for the same version opens a maintenance page. Choosing its Uninstall option runs the uninstaller. If the uninstaller completes, setup continues and installs the same version again; if you cancel the uninstaller, setup returns to the choice page.
