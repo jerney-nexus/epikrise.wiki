@@ -141,92 +141,126 @@ This checks that the release is published, that every `latest.json` platform URL
 
 ## Microsoft Store
 
-### Microsoft Store submission
+The Store package is separate from the signed release, the NSIS installer, and the direct-release updater. The direct updater never installs it, and the Store build has no updater code or update checks. Microsoft manages Store updates.
 
-The Store package is separate from the signed release, the NSIS installer, and the direct-release updater. It is never installed by the direct updater, and the Store build has no updater code or update checks. Microsoft manages Store updates.
+### One-time setup
 
-1. The signed release run attaches the unsigned x64 and ARM64 MSIX packages and the `.msixbundle` to the draft release before **Approve accepted draft release**, so they are published with the release. The reusable `.github/workflows/store-msix.yml` builds the packages once, so the uploaded bundle is the one the release gate checked. This avoids running the six-target diagnostic workflow to obtain Store packages. Before attaching, the `stage` job checks the bundle's SHA-256 file and verifies its build provenance attestation with `gh attestation verify`, and it generates the package manifests with `stage-store-release`. The **Store submission packages** run then waits for the published release and verifies those assets. It checks the SHA-256 files and the provenance manifests, verifies the `.msixbundle` build provenance attestation with `gh attestation verify` before submission, and compares the published bundle, checksum, packages, and manifests byte for byte with the verified workflow artifacts. To check it yourself, run `gh attestation verify <file> --repo jerney-nexus/epikrise`. Its inputs do not include `previous_store_version`.
-2. The `submit` job waits for approval in the `store-partner-center` GitHub environment before it uploads anything. Configure that environment with required reviewers (Settings → Environments). Approve the job in the run page only after the signed release is verified. Once approved, the same run uploads the bundle to Partner Center with `msstore publish --noCommit`, after the signed release is published. It then commits the submission with `msstore submission publish` and waits until Partner Center reports the submission status `Published` (`scripts/wait-store-submission.mjs` polls about once a minute, for up to 300 minutes; `msstore submission poll` is not used because it returns early with the last published submission). The job does not touch the listing, so a missing locale or screenshot cannot block a package; the new draft keeps the listing of the last published submission. Before uploading, the job runs a version guard (`scripts/check-store-version.mjs`) that compares the release version with every package version in the current Partner Center submission and fails if the release does not advance past them. The guard fails closed: if it cannot read any package versions from `msstore submission get`, the job stops. The first submission therefore has to be done by hand. If the upload fails, the signed release assets are unaffected; fix the cause, check Partner Center for a draft left by the failed run, and rerun the job. A leftover draft with the same version can block the guard on rerun, so resolve it in Partner Center first.
-3. After a successful **Store submission packages** run, **Store metadata** (`.github/workflows/store-metadata.yml`) runs automatically and waits for approval in the same `store-partner-center-metadata` environment. It copies the listing text and images from [`store-assets/base-metadata.json`](https://github.com/jerney-nexus/epikrise/blob/main/store-assets/base-metadata.json) into the Partner Center submission, keeping its packages, and sends the result with `msstore submission updateMetadata` (which replaces the whole submission). It then reads the listings back from Partner Center and compares every base text field, so a mismatch fails the run before any commit. It never commits on an automatic run, so a changed listing is left as a draft for you to review and commit in Partner Center. To sync on demand, dispatch **Store metadata**; set `commit` to also commit the submission and wait for certification, or `dry_run` to only upload the merged submission (without upload URLs) as an artifact. The workflow fails before changing anything if the submission is in certification or publishing, if a locale in the base metadata is missing from the submission, or if a base image is not `Uploaded`; it does not update an unchanged listing. With `commit`, it still commits an existing `PendingCommit` draft whose listing already matches (to commit a draft left by an earlier run or retry a failed commit), but never republishes an unchanged `Published` submission. The base-metadata file is a snapshot of the live listing. After a dispatched run with `commit` publishes the submission, **Store base metadata** runs automatically (through `workflow_call`) and opens a pull request that replaces it with the live listing. Review and merge that pull request before the next **Store metadata** run; until it is merged, that run would push the older file. A draft left by this workflow blocks the next release's bundle upload until you commit or delete it in Partner Center. If a listing problem was the cause, fix it in Partner Center, then rerun **Store metadata**.
-4. The first Store submission and any manual resubmission are done by hand in Partner Center. To build packages before the release is published, dispatch **Desktop builds** with `previous_store_version` set to the last submitted Store version. The build rejects a version that does not advance. See [Manually building the Store `.msixbundle`](Cross-Platform-Builds#manually-building-the-store-msixbundle).
-5. Microsoft signs submitted packages and runs certification. Creating the MSIX or `.msixbundle` and passing the identity and content checks do not establish certification. Record the certification outcome and any reviewer questions in the related issue.
-6. Test the Store package on a clean Windows install. Record the Windows version and WebView2 runtime status. The package does not bundle WebView2, so the device must already have the Evergreen Runtime.
+Complete these steps before the first automated submission.
 
-### Microsoft Store setup
-
-Complete this once before the first automated submission:
-
-1. Create the Partner Center app and set its product ID as the `STORE_PRODUCT_ID` repository variable.
-2. Add the secrets `AZURE_AD_TENANT_ID`, `SELLER_ID`, `AZURE_AD_APPLICATION_CLIENT_ID`, `AZURE_AD_CERTIFICATE_PFX_BASE64` (the base64 of the PFX file, which contains the private key), and `AZURE_AD_CERTIFICATE_PASSWORD`, and the variable `STORE_PRODUCT_ID`, to the `store-partner-center` environment (Settings → Environments), not as repository-level secrets. Add the same secrets and variable to the `store-partner-center-metadata` environment, which runs the **Store metadata** sync and the **Store base metadata** helper. Upload the matching `.cer` to the Entra app registration. The certificate is valid for 24 months at most; renew it before it expires. Restrict each environment's deployment branches to `main`. Use these names only, and never commit their values or the PFX file.
-3. Add every locale listed in [`store-assets/base-metadata.json`](https://github.com/jerney-nexus/epikrise/blob/main/store-assets/base-metadata.json) (currently `de-ch`, `en-us`, `fr-fr`, `it-it`, and `es-es`) to the listings in Partner Center, then upload the listing images by hand for each. The **Store metadata** workflow fails for any locale that is not in the submission. Generate the poster and superhero images for every locale with `pnpm store:assets`, or pass locale folders to regenerate a subset, for example `pnpm store:assets fr it`. With no arguments the generator also writes the language-neutral packaging icon. It needs ImageMagick's `convert` on `PATH`; it uses the Liberation Serif font, which the dev container installs, but the container does not install ImageMagick.
-4. A dispatched **Store metadata** run with `commit` refreshes `store-assets/base-metadata.json` automatically once the submission is published; review and merge the **Store base metadata** pull request it opens. To refresh the file after a listing change made in Partner Center outside this workflow, run **Store base metadata** (`.github/workflows/store-base-metadata.yml`) with manual dispatch. The run removes the `FileUploadUrl` values, uploads the `epikrise-store-base-metadata` artifact, and opens a pull request (branch `chore/store-base-metadata`) that replaces `store-assets/base-metadata.json` with it. That job has no Partner Center credentials; it uses the release GitHub App token, so the same `RELEASE_APP_CLIENT_ID` and `RELEASE_APP_PRIVATE_KEY` secrets are required. Review the diff before merging: the file is the source for the **Store metadata** workflow, so merging a snapshot taken before unmerged listing changes would overwrite them.
+1. Create the Partner Center app.
+2. In both the `store-partner-center` and `store-partner-center-metadata` environments (Settings → Environments), add the variable `STORE_PRODUCT_ID` with the product ID, and these secrets. Do not add them as repository-level secrets.
+   - `AZURE_AD_TENANT_ID`
+   - `SELLER_ID`
+   - `AZURE_AD_APPLICATION_CLIENT_ID`
+   - `AZURE_AD_CERTIFICATE_PFX_BASE64` (base64 of the PFX, which contains the private key)
+   - `AZURE_AD_CERTIFICATE_PASSWORD`
+3. Upload the matching `.cer` to the Entra app registration. See [Partner Center certificate](#partner-center-certificate).
+4. Record only secret names, never values or the PFX file.
+5. Add every locale from [`store-assets/base-metadata.json`](https://github.com/jerney-nexus/epikrise/blob/main/store-assets/base-metadata.json) to the Partner Center listings (currently `de-ch`, `en-us`, `fr-fr`, `it-it`, `es-es`), then upload the listing images for each by hand. **Store metadata** fails for any locale missing from the submission.
+6. Generate the poster and superhero images with `pnpm store:assets`, or pass locale folders to regenerate a subset (for example `pnpm store:assets fr it`). Without arguments, the generator also writes the language-neutral packaging icon. It needs ImageMagick's `convert` on `PATH` and uses the Liberation Serif font. The dev container installs the font but not ImageMagick.
 
 The Store jobs run on `windows-latest`, following the Microsoft GitHub Actions example. The upload job uses PowerShell and stops on the first failing `msstore` command.
 
+### Submission workflow
+
+Each release goes through these stages in order.
+
+1. **Attach packages to the draft release.** The signed release run attaches the unsigned x64 and ARM64 MSIX packages and the `.msixbundle` before **Approve accepted draft release**, so they publish with the release.
+   - The reusable `.github/workflows/store-msix.yml` builds the packages once, so the uploaded bundle is the one the release gate checked. The six-target diagnostic workflow is not used for Store packages.
+   - The `stage` job checks the bundle's SHA-256 file, verifies its provenance attestation with `gh attestation verify`, and generates package manifests with `stage-store-release`.
+2. **Verify the published assets.** **Store submission packages** waits for the published release, then checks:
+   - the SHA-256 files and provenance manifests;
+   - the `.msixbundle` attestation, before submission;
+   - a byte-for-byte match of the published bundle, checksum, packages, and manifests against the verified workflow artifacts.
+   - To check an asset yourself: `gh attestation verify <file> --repo jerney-nexus/epikrise`.
+3. **Submit to Partner Center.** The `submit` job waits for approval in the `store-partner-center` environment. Approve it only after the signed release is verified. Then the job:
+   - runs the version guard (`scripts/check-store-version.mjs`), which compares the release version with every package version in the current submission and fails if the release does not advance past them. It fails closed if it cannot read package versions from `msstore submission get`, so the first submission must be done by hand;
+   - uploads the bundle with `msstore publish --noCommit`, then commits it with `msstore submission publish`;
+   - waits for Partner Center to report `Published` (`scripts/wait-store-submission.mjs` polls about once a minute for up to 300 minutes; `msstore submission poll` is not used because it returns early with the last published submission).
+   - The job does not change the listing. The new draft keeps the last published listing, so a missing locale or screenshot cannot block a package.
+4. **Sync the listing.** After a successful **Store submission packages** run, **Store metadata** (`.github/workflows/store-metadata.yml`) runs automatically and waits for approval in the `store-partner-center-metadata` environment. It:
+   - copies text and images from `store-assets/base-metadata.json` into the submission, keeping its packages, and sends it with `msstore submission updateMetadata`, which replaces the whole submission;
+   - reads the listings back and compares every base text field, failing before any commit on a mismatch;
+   - never commits on an automatic run, so the draft stays for you to review in Partner Center.
+5. **Refresh the base-metadata snapshot.** `store-assets/base-metadata.json` is a snapshot of the live listing. Keep it current:
+   - After a dispatched **Store metadata** run with `commit` publishes, **Store base metadata** runs automatically and opens a pull request that replaces the file. Merge it before the next **Store metadata** run, or that run pushes the older file.
+   - After a listing change made outside this workflow, dispatch **Store base metadata** (`.github/workflows/store-base-metadata.yml`). It removes the `FileUploadUrl` values, uploads the `epikrise-store-base-metadata` artifact, and opens a pull request on `chore/store-base-metadata`.
+   - This job uses the release GitHub App token (`RELEASE_APP_CLIENT_ID`, `RELEASE_APP_PRIVATE_KEY`), not Partner Center credentials. Review the diff before merging, because merging a stale snapshot overwrites unmerged listing changes.
+6. **Certify and test.** Microsoft signs the submitted packages and runs certification. Building the MSIX and passing the identity and content checks do not establish certification. Record the outcome and any reviewer questions in the related issue. On a clean Windows install, record the Windows version and WebView2 status. The package does not bundle WebView2, so the device needs the Evergreen Runtime.
+
+### Dispatch options
+
+- **Store metadata**:
+  - `commit` commits the submission and waits for certification.
+  - `dry_run` uploads the merged submission (without upload URLs) as an artifact only.
+- **Desktop builds** with `previous_store_version` builds packages before the release is published. Set it to the last submitted version; the build rejects a version that does not advance. See [Manually building the Store `.msixbundle`](Cross-Platform-Builds#manually-building-the-store-msixbundle).
+
+### Failure and recovery
+
+- **Store metadata** fails before changing anything if the submission is in certification or publishing, a base locale is missing, or a base image is not `Uploaded`. It does not update an unchanged listing.
+- With `commit`, it commits an existing `PendingCommit` draft whose listing already matches, which recovers a draft from an earlier run. It never republishes an unchanged `Published` submission.
+- A failed upload leaves the signed release assets unaffected. To recover, fix the cause, remove any draft left in Partner Center, and rerun the job. A leftover draft with the same version blocks the guard, so remove it first.
+- A draft left by **Store metadata** blocks the next bundle upload until you commit or delete it in Partner Center.
+- If a listing problem caused the failure, fix it in Partner Center and rerun **Store metadata**.
+- The first submission and any manual resubmission are done by hand in Partner Center.
+
 ### Partner Center certificate
 
-The Store workflows authenticate to Partner Center with a self-signed certificate instead of a client secret. The certificate expires 24 months after creation, and the workflows fail once it does. Record its expiry date (shown in the `NotAfter` field below) and set a reminder at least 30 days before it.
+The Store workflows authenticate to Partner Center with a self-signed certificate, not a client secret. The certificate expires 24 months after creation, and the workflows fail after that. Record its `NotAfter` date and set a reminder at least 30 days before it. The commands below run in Windows PowerShell.
 
-#### Create the certificate (Windows PowerShell)
+1. Create the certificate:
 
-```powershell
-$dir = "$env:USERPROFILE\epikrise-msstore"
-New-Item -ItemType Directory -Force -Path $dir | Out-Null
-$cert = New-SelfSignedCertificate -Subject "CN=epikrise-msstore" `
-  -CertStoreLocation Cert:\CurrentUser\My `
-  -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy Exportable `
-  -NotAfter (Get-Date).AddMonths(24)
-$cert | Select-Object Subject, Thumbprint, NotAfter
-```
+   ```powershell
+   $dir = "$env:USERPROFILE\epikrise-msstore"
+   New-Item -ItemType Directory -Force -Path $dir | Out-Null
+   $cert = New-SelfSignedCertificate -Subject "CN=epikrise-msstore" `
+     -CertStoreLocation Cert:\CurrentUser\My `
+     -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy Exportable `
+     -NotAfter (Get-Date).AddMonths(24)
+   $cert | Select-Object Subject, Thumbprint, NotAfter
+   ```
 
-#### Export the public certificate and upload it to Entra
+2. Export the public certificate and upload it to the Entra app registration:
 
-```powershell
-Export-Certificate -Cert $cert -FilePath "$dir\epikrise-msstore.cer"
-```
+   ```powershell
+   Export-Certificate -Cert $cert -FilePath "$dir\epikrise-msstore.cer"
+   ```
 
-In the Entra admin center, open the app registration used for Partner Center (its client ID is `AZURE_AD_APPLICATION_CLIENT_ID`), go to **Certificates & secrets → Certificates → Upload certificate**, and upload `epikrise-msstore.cer`. Keep any older certificate until the new one has passed a workflow run.
+   In the Entra admin center, open the app registration whose client ID is `AZURE_AD_APPLICATION_CLIENT_ID`. Go to **Certificates & secrets → Certificates → Upload certificate** and upload `epikrise-msstore.cer`. Keep the older certificate until the new one passes a workflow run.
 
-#### Export the PFX for CI
+3. Export the PFX and check its header:
 
-```powershell
-$pfxPassword = Read-Host -AsSecureString "PFX password"
-Export-PfxCertificate -Cert $cert -FilePath "$dir\epikrise-msstore.pfx" -Password $pfxPassword
-[BitConverter]::ToString([IO.File]::ReadAllBytes("$dir\epikrise-msstore.pfx")[0..15])
-```
+   ```powershell
+   $pfxPassword = Read-Host -AsSecureString "PFX password"
+   Export-PfxCertificate -Cert $cert -FilePath "$dir\epikrise-msstore.pfx" -Password $pfxPassword
+   [BitConverter]::ToString([IO.File]::ReadAllBytes("$dir\epikrise-msstore.pfx")[0..15])
+   ```
 
-A valid PFX prints `30-82-xx-xx-02-01-03`, where `xx-xx` is the length. A `.cer` file prints `30-82-xx-xx-30-82` instead; if you see that, repeat the export. Never commit the PFX or the password.
+   A valid PFX prints `30-82-xx-xx-02-01-03`. A `.cer` prints `30-82-xx-xx-30-82` instead; if you see that, repeat the export. Never commit the PFX or the password.
 
-#### Set the CI secrets
+4. Set the CI secrets. Encode the PFX as one line and copy it:
 
-Encode the PFX as one line and copy it to the clipboard:
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("$dir\epikrise-msstore.pfx")) | Set-Clipboard
+   ```
 
-```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("$dir\epikrise-msstore.pfx")) | Set-Clipboard
-```
+   Paste the value into `AZURE_AD_CERTIFICATE_PFX_BASE64` in both Store environments. Set `AZURE_AD_CERTIFICATE_PASSWORD` to the password from step 3.
 
-Paste it into the `AZURE_AD_CERTIFICATE_PFX_BASE64` secret of the `store-partner-center` environment. Set `AZURE_AD_CERTIFICATE_PASSWORD` to the password entered above.
+5. Test locally. Import the PFX, then run only the read-only checks, substituting the new thumbprint:
 
-#### Test locally
+   ```powershell
+   Import-PfxCertificate -FilePath "$dir\epikrise-msstore.pfx" -CertStoreLocation Cert:\CurrentUser\My -Password $pfxPassword
+   msstore reconfigure --tenantId <tenant> --sellerId <seller> --clientId <client> --certificateThumbprint <thumbprint>
+   msstore info
+   ```
 
-Import the PFX into the current user's certificate store, then run the read-only checks, substituting the new certificate's thumbprint:
+   Do not run `updateMetadata`, `publish`, or `submission publish` as a test.
 
-```powershell
-Import-PfxCertificate -FilePath "$dir\epikrise-msstore.pfx" -CertStoreLocation Cert:\CurrentUser\My -Password $pfxPassword
-msstore reconfigure --tenantId <tenant> --sellerId <seller> --clientId <client> --certificateThumbprint <thumbprint>
-msstore info
-```
-
-Do not run `updateMetadata`, `publish`, or `submission publish` as a test.
-
-#### Finish the renewal
-
-1. Run **Store base metadata** (manual dispatch) and confirm it passes with the new secrets.
-2. Delete the old certificate from the Entra app registration.
-3. Delete the local `.pfx` and `.cer` files, then clear the clipboard with `Set-Clipboard -Value ' '`.
-4. Renew the certificate before the old one expires. A failed Store run leaves any draft in Partner Center; check and remove it before rerunning.
-
-If the client secret (`AZURE_AD_APPLICATION_SECRET`) still exists, delete it from the environment and revoke it in Entra after the first certificate-based run passes.
+6. Finish the renewal:
+   - Run **Store base metadata** (manual dispatch) and confirm it passes with the new secrets.
+   - Delete the old certificate from the Entra app registration.
+   - Delete the local `.pfx` and `.cer` files, then clear the clipboard with `Set-Clipboard -Value ' '`.
+   - Renew before the old certificate expires.
 
 ## Never
 
