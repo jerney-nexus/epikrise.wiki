@@ -1,4 +1,19 @@
-The pre-PR command list is in [Quality gates in CONTRIBUTING.md](https://github.com/jerney-nexus/epikrise/blob/main/CONTRIBUTING.md#quality-gates). This page covers the tools and suites behind it. Run the full test suite from the project root with `pnpm test` (UI, i18n, Rust, and Playwright browser tests). Use these commands for coverage or focused browser runs:
+## Quality gates
+
+Run these before opening a pull request:
+
+```sh
+pnpm format:rust:fmt
+pnpm check
+pnpm test
+pnpm build
+pnpm lint:actions
+pnpm lint:shell
+pnpm audit:rust
+pnpm audit:pnpm
+```
+
+The rest of this page covers the tools and suites behind these gates. Run the full test suite from the project root with `pnpm test` (UI, i18n, Rust, and Playwright browser tests). Use these commands for coverage or focused browser runs:
 
 ```sh
 pnpm test:coverage
@@ -8,7 +23,7 @@ pnpm test:a11y
 
 The combined coverage command runs UI tests with V8 coverage and the Rust workspace with `cargo-llvm-cov`. It writes an HTML report to `coverage/index.html` and an LCOV report to `lcov.info`, which is read by the recommended Coverage Gutters VS Code extension. Use `pnpm test:ui:coverage` or `pnpm test:rust:coverage` for a targeted coverage run. Rust tests, Clippy, and Tauri builds keep Cargo artifacts in a host-triple-specific directory under `src-tauri/target`, so macOS builds and dev-container builds do not share incompatible host artifacts.
 
-Additional project checks are `pnpm check`, `pnpm build`, `pnpm lint`, `pnpm lint:actions` (GitHub Actions workflows), `pnpm lint:shell` (shell scripts), and `pnpm format:check`.
+`pnpm lint` and `pnpm format:check` are also available for a quick pass over the UI code.
 
 ## Local Rust tools
 
