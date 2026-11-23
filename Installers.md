@@ -1,5 +1,3 @@
-# Installers
-
 Build each installer on the matching host platform. Local builds are unsigned unless noted otherwise.
 
 ## macOS Installers

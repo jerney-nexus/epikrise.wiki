@@ -1,5 +1,3 @@
-# User Guide
-
 Settings and behavior for the Epikrise desktop app. For installation, see [Installers](Installers). For release history, see the [CHANGELOG](https://github.com/jerney-nexus/epikrise/blob/main/CHANGELOG.md).
 
 ## Software updates

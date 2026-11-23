@@ -1,5 +1,3 @@
-# Troubleshooting
-
 ## macOS Gatekeeper note
 
 On macOS, copy `Epikrise.app` from the mounted image to `/Applications` first. If Gatekeeper then reports that the app is damaged and refuses to open, and you trust the artifact's source (verify its published SHA-256 checksum when available), remove the quarantine attribute from this app bundle:

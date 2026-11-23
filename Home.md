@@ -1,5 +1,3 @@
-# Epikrise wiki
-
 Longer guides for Epikrise. The project README and [docs](https://github.com/jerney-nexus/epikrise/tree/main/docs) keep the short getting-started material.
 
 - [User Guide](User-Guide): software updates, templates, provider settings, language, safety, and the administrator egress policy.

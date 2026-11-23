@@ -1,5 +1,3 @@
-# Testing
-
 For Rust tool prerequisites, including `cargo-deny` required by `pnpm check`, see [Quality gates in CONTRIBUTING.md](https://github.com/jerney-nexus/epikrise/blob/main/CONTRIBUTING.md#quality-gates). Run the full test suite from the project root with `pnpm test` (UI, i18n, Rust, and Playwright browser tests). Use these commands for coverage or focused browser runs:
 
 ```sh

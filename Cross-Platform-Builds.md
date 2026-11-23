@@ -1,5 +1,3 @@
-# Cross-Platform Builds
-
 This page covers the manual **Desktop builds** GitHub Actions workflow, which produces installers for all six desktop targets, and the Microsoft Store `.msixbundle`.
 
 ## Actions builds
