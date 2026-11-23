@@ -113,18 +113,31 @@ This checks that the release is published, that every `latest.json` platform URL
 
 ## Release and update workflow
 
-- If Cargo, Tauri, an installer, or the updater protocol needs a different version representation, derive it only for that build or package input. Published versions and tags stay immutable.
-- The default Tauri configuration leaves updater support disabled. The updater public key is in `src-tauri/tauri.release.conf.json`. The **Signed updater release** workflow needs the `TAURI_SIGNING_PRIVATE_KEY` secret (and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if the key is encrypted).
+### Versioning
+
+- Derive a different version representation (for Cargo, Tauri, installers, or the updater protocol) only for that build or package input. Published versions and tags stay immutable.
+
+### Updater
+
+- The default Tauri configuration leaves updater support disabled. The public key is in `src-tauri/tauri.release.conf.json`.
+- The **Signed updater release** workflow needs the `TAURI_SIGNING_PRIVATE_KEY` secret, plus `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if the key is encrypted.
 - Only the Linux AppImage is an updater target. The `.deb` and `.rpm` packages are built with `features: []` and `--no-sign`, so they have no `.sig`. Package-managed installs are owned by dpkg or rpm, and an in-place update would bypass the package database. Do not add them to updater acceptance checks.
-- The six-target Desktop builds workflow remains an unsigned diagnostic contract and does not publish releases.
-- **Release PR macOS updater bundle smoke** runs on native Intel and Apple Silicon runners. It builds the updater-enabled `.app.tar.gz` without production signing secrets and checks that the archive is generated. It does not verify a production signature, so keep signed-release acceptance pending until a native signed run confirms both the archive and its signature.
-- Every pull request targeting `main` gets the **Release PR macOS updater bundle smoke** status check. For `release/*` branches, it waits up to 120 minutes for the smoke run with the same pull request number, head SHA, and base SHA, and requires both `Build x86_64-apple-darwin` and `Build aarch64-apple-darwin` to pass. A missing run, a failed job, or a run that does not finish before the timeout fails the gate.
-- The gate rejects a release PR that changes the build inputs it trusts, so such a PR is blocked rather than re-verified. This covers the Rust sources and manifests under `src-tauri/`, lockfiles, Vite and TypeScript config, `src/`, `static/`, `locales/`, `src-tauri/capabilities/`, `src-tauri/icons/`, `src-tauri/resources/`, the scripts the smoke run executes, and the smoke workflow itself. The exact list is in the gate's code. In `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.lock`, only the version fields that release preparation sets may change. If a required input is missing or a commit SHA cannot be resolved, the gate fails rather than passing.
-- The **Branch default** ruleset requires these status checks: `Rust checks and tests`, `UI and i18n`, `quality`, `Playwright browser tests`, `dependencies`, `actionlint`, and **Release PR macOS updater bundle smoke**. A repository administrator manages that ruleset. Do not require the two macOS smoke jobs directly; the gate is the only macOS-related required check.
-- The **Windows release workspace** workflow runs the normalized-workspace preparation used by signed releases, on native Windows x64 and ARM64 runners, without signing secrets or package builds.
-- The six-target updater build jobs and the **Approve release builds** job wait on the `release` environment. One approval releases both the updater build and the Store MSIX build.
+- **Release PR macOS updater bundle smoke** builds the updater-enabled `.app.tar.gz` on native Intel and Apple Silicon runners, without production signing secrets. It checks that the archive exists but does not verify a production signature. Keep signed-release acceptance pending until a native signed run confirms both the archive and its signature.
+- The six-target Desktop builds workflow is an unsigned diagnostic contract and does not publish releases.
 - The six-target manifest may include macOS Intel, but its runtime and updater support remain unverified and deferred.
-- Keep signing keys in the approved GitHub Actions secrets. Never commit private signing material or generate or replace a production key in CI. A Tauri updater signature verifies the update payload and does not replace platform publisher signing.
+
+### Release PR gate
+
+- Every pull request targeting `main` gets the **Release PR macOS updater bundle smoke** status check.
+- For `release/*` branches, the gate waits up to 120 minutes for the smoke run with the same pull request number, head SHA, and base SHA. It requires both `Build x86_64-apple-darwin` and `Build aarch64-apple-darwin` to pass. A missing run, a failed job, or a run that does not finish before the timeout fails the gate.
+- The gate blocks a release PR that changes trusted build inputs rather than re-verifying it. These include the Rust sources and manifests under `src-tauri/`, lockfiles, Vite and TypeScript config, `src/`, `static/`, `locales/`, `src-tauri/capabilities/`, `src-tauri/icons/`, `src-tauri/resources/`, the scripts the smoke run executes, and the smoke workflow itself. The exact list is in the gate's code. In `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.lock`, only the version fields that release preparation sets may change. If a required input is missing or a commit SHA cannot be resolved, the gate fails.
+- The **Branch default** ruleset requires `Rust checks and tests`, `UI and i18n`, `quality`, `Playwright browser tests`, `dependencies`, `actionlint`, and **Release PR macOS updater bundle smoke**. A repository administrator manages the ruleset. Do not require the two macOS smoke jobs directly; the gate is the only macOS-related required check.
+
+### Signing and approvals
+
+- The **Windows release workspace** workflow prepares the normalized workspace used by signed releases, on native Windows x64 and ARM64 runners, without signing secrets or package builds.
+- The six-target updater build jobs and **Approve release builds** wait on the `release` environment. One approval releases both the updater build and the Store MSIX build.
+- Keep signing keys in the approved GitHub Actions secrets. Never commit private signing material or generate or replace a production key in CI. A Tauri updater signature verifies the update payload; it does not replace platform publisher signing.
 
 ## Microsoft Store
 
