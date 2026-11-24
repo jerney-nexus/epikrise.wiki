@@ -10,3 +10,4 @@ Longer guides for Epikrise. The project [README](https://github.com/jerney-nexus
 - [Testing](Testing): test suites, local Rust tools, coverage, integration and browser tests, and CI checks.
 - [Localization](Localization): startup dialog locale resolution and Crowdin translation review.
 - [Releasing](Releasing): release steps for maintainers, including Microsoft Store setup.
+- [Maintainer Notes](Maintainer-Notes): standing decisions for maintainers, such as the macOS smoke gate trusted-path list.
