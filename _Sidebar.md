@@ -6,6 +6,7 @@
 
 - [User Guide](User-Guide)
 - [Installers](Installers)
+- [Linux Package Repositories](Linux-Package-Repositories)
 - [Troubleshooting](Troubleshooting)
 
 **Developing**

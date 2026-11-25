@@ -109,6 +109,7 @@ pnpm release:published-status
 This checks that the release is published, that every `latest.json` platform URL targets its assets, and whether GitHub marks this release as latest. An older release can finish after a newer one. In that case the workflow keeps the latest marker on the newer tag, and the command reports that instead of failing. The VS Code task is **Epikrise: Show Published Release Status**.
 
 - Record updater test results separately from the release, as described in step 7.
+- Linux packages are published to `packages.jerney.nexus` by the central publisher, and the job starts only after the release is published. Confirm the new version in the apt `Packages` index and the dnf `repodata`. Publishing older releases and manual runs are described in the [linux-repositories](https://github.com/jerney-nexus/linux-repositories#readme) README. Users' setup steps are on [Linux Package Repositories](Linux-Package-Repositories).
 - Store delivery uses a separate Microsoft certification process. See [Microsoft Store](#microsoft-store).
 
 ## Release and update workflow
