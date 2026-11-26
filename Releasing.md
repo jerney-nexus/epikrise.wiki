@@ -146,7 +146,7 @@ The Store package is separate from the signed release, the NSIS installer, and t
 Complete these steps before the first automated submission.
 
 1. Create the Partner Center app.
-2. In both the `store-partner-center` and `store-partner-center-metadata` environments (Settings → Environments), add the variable `STORE_PRODUCT_ID` with the product ID, and these secrets. Do not add them as repository-level secrets.
+2. In the `store-partner-center` environment (Settings → Environments), add the variable `STORE_PRODUCT_ID` with the product ID, and these secrets. Do not add them as repository-level secrets. Once PR #375 is merged, no workflow uses the older `store-partner-center-metadata` environment, so it can be removed.
    - `AZURE_AD_TENANT_ID`
    - `SELLER_ID`
    - `AZURE_AD_APPLICATION_CLIENT_ID`
@@ -165,9 +165,8 @@ The first submission and any manual resubmission are done by hand in Partner Cen
 
 1. **Packages attached to the draft release.** The signed release run attaches the unsigned MSIX packages and the `.msixbundle` before **Approve accepted draft release**. See [GitHub Actions](GitHub-Actions#store-msix-packages).
 2. **Store submission packages** verifies the published assets and submits the bundle to Partner Center after approval in `store-partner-center`. Approve only after the signed release is verified. The version guard fails if the release does not advance past the current submission. See [GitHub Actions](GitHub-Actions#store-submission-packages).
-3. **Store metadata** syncs the listing from `store-assets/base-metadata.json` after approval in `store-partner-center-metadata`. Automatic runs never commit, so review the draft in Partner Center. Dispatch it with `commit` to publish, or with `dry_run` to check without changes. See [GitHub Actions](GitHub-Actions#store-metadata).
-4. **Store base metadata** refreshes the snapshot in `store-assets/base-metadata.json`. Merge the pull request it opens before the next **Store metadata** run. See [GitHub Actions](GitHub-Actions#store-base-metadata).
-5. **Certify and test.** Microsoft signs the packages and runs certification. Building the MSIX does not establish certification. On a clean Windows install, record the Windows version and WebView2 status. The package does not bundle WebView2, so the device needs the Evergreen Runtime.
+3. **Store metadata** syncs the listing from `store-assets/base-metadata.json` after approval in `store-partner-center`, then commits the submission and waits for `Published`. If the published submission differs from that file in any top-level key, it opens a pull request that refreshes the file. Review and merge that pull request before the next release, because the file is the source for the next sync. Use `dry_run` to check without changes. See [GitHub Actions](GitHub-Actions#store-metadata).
+4. **Certify and test.** Microsoft signs the packages and runs certification. Building the MSIX does not establish certification. On a clean Windows install, record the Windows version and WebView2 status. The package does not bundle WebView2, so the device needs the Evergreen Runtime.
 
 ### Failure and recovery
 
@@ -230,7 +229,7 @@ The Store workflows authenticate to Partner Center with a self-signed certificat
    Do not run `updateMetadata`, `publish`, or `submission publish` as a test.
 
 6. Finish the renewal:
-   - Run **Store base metadata** (manual dispatch) and confirm it passes with the new secrets.
+   - Run **Store metadata** with `dry_run` (manual dispatch) and confirm it passes with the new secrets. It changes nothing in Partner Center.
    - Delete the old certificate from the Entra app registration.
    - Delete the local `.pfx` and `.cer` files, then clear the clipboard with `Set-Clipboard -Value ' '`.
    - Renew before the old certificate expires.

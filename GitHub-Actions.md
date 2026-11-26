@@ -17,8 +17,7 @@ This page describes every workflow in `.github/workflows/`. Maintainer procedure
 | `desktop-builds.yml` | Desktop builds | Manual | Six-target unsigned installers for a pinned commit |
 | `store-msix.yml` | Store MSIX packages | Reusable | Builds x64 and ARM64 Store packages and the bundle |
 | `store-submission.yml` | Store submission packages | After a signed release run | Verifies published assets and submits to Partner Center |
-| `store-metadata.yml` | Store metadata | Manual; after Store submission packages | Syncs the Partner Center listing |
-| `store-base-metadata.yml` | Store base metadata | Manual; from Store metadata | Refreshes `store-assets/base-metadata.json` |
+| `store-metadata.yml` | Store metadata | After Store submission packages; manual | Syncs and commits the Partner Center listing, and opens a PR that refreshes `store-assets/base-metadata.json` when needed |
 | `pages.yml` | GitHub Pages | Pushes to `main` changing `docs/`; manual | Publishes `docs/` to GitHub Pages |
 
 Reusable workflows are called by other workflows and are not started directly. Actions names listed above are the names of the checks in the UI.
@@ -133,27 +132,22 @@ Reusable workflows are called by other workflows and are not started directly. A
   2. **Submit Store bundle to Partner Center** waits for approval in `store-partner-center`. It then runs the version guard (`scripts/check-store-version.mjs`). The guard fails closed if it cannot read package versions from `msstore submission get`.
   3. The job uploads the bundle with `msstore publish --noCommit`, commits it with `msstore submission publish`, and polls with `scripts/wait-store-submission.mjs` (about once a minute, up to 300 minutes) until Partner Center reports `Published`.
 - The job does not change the listing. The new draft keeps the last published listing.
-- Secrets and variables: the `AZURE_AD_*`, `SELLER_ID`, and `AZURE_AD_CERTIFICATE_*` secrets and the `STORE_PRODUCT_ID` variable are environment-scoped to `store-partner-center`. `STORE_PRODUCT_ID` is also defined in `store-partner-center-metadata`. See [Releasing](Releasing#one-time-setup). Some error messages still call it a repository variable (see issue #344).
+- Secrets and variables: the `AZURE_AD_*`, `SELLER_ID`, and `AZURE_AD_CERTIFICATE_*` secrets and the `STORE_PRODUCT_ID` variable are environment-scoped to `store-partner-center`. See [Releasing](Releasing#one-time-setup). Some error messages still call it a repository variable (see issue #344).
 
 ### Store metadata
 
-- Triggers: `workflow_dispatch` with two inputs, and `workflow_run` when **Store submission packages** completes.
-- Inputs:
-  - `commit`: commits the submission and waits for certification.
-  - `dry_run`: uploads the merged submission, without upload URLs, as an artifact. It changes nothing in Partner Center.
-- Environment: `store-partner-center-metadata`. It waits for approval before any Partner Center write.
-- Job: **Sync Store listing metadata** copies text and images from `store-assets/base-metadata.json` into the submission, keeping its packages. It sends the submission with `msstore submission updateMetadata`, which replaces the whole submission. It then reads the listings back and fails before any commit if a base text field differs.
-- Automatic runs never commit, so the draft stays for review in Partner Center.
-- Failure cases: the run stops before changing anything if the submission is in certification or publishing, a base locale is missing, or a base image is not `Uploaded`. With `commit`, it recovers an existing `PendingCommit` draft whose listing already matches. It never republishes an unchanged `Published` submission.
-- A **Refresh base metadata after commit** job calls **Store base metadata** after a committed publish.
-
-### Store base metadata
-
-- Triggers: `workflow_dispatch`, and `workflow_call` from **Store metadata**.
-- Environment: `store-partner-center-metadata`.
-- Jobs: **Get Store base metadata** fetches the current Partner Center submission, removes the `FileUploadUrl` values, and uploads the `epikrise-store-base-metadata` artifact. **Open base metadata pull request** opens a pull request on `chore/store-base-metadata`.
-- Token: uses the release GitHub App token (`RELEASE_APP_CLIENT_ID`, `RELEASE_APP_PRIVATE_KEY`), not Partner Center credentials.
-- Review the diff before merging. Merging a stale snapshot overwrites unmerged listing changes.
+- Triggers: `workflow_run` when **Store submission packages** completes successfully, and `workflow_dispatch` with one input.
+- Input: `dry_run` uploads the merged submission, without upload URLs, as an artifact. It changes nothing in Partner Center.
+- Environment: `store-partner-center`, shared with **Store submission packages**. Concurrency group `store-partner-center-submission` runs one Partner Center submission at a time.
+- Jobs:
+  1. **Sync Store listing metadata** exports the submission and copies text and images from `store-assets/base-metadata.json` into it, keeping its packages. It sends the submission with `msstore submission updateMetadata`, which replaces the whole submission. It then reads the listings back and fails before any commit if a base text field differs. It commits the submission and waits for `Published`.
+  2. **Get Store base metadata** runs when the submission was committed, or when it differs from `store-assets/base-metadata.json`. It removes the `FileUploadUrl` values and uploads the `epikrise-store-base-metadata` artifact.
+  3. **Open base metadata pull request** has no Partner Center credentials. It replaces `store-assets/base-metadata.json` with the artifact and opens a pull request on `chore/store-base-metadata`. The token comes from the release GitHub App (`RELEASE_APP_CLIENT_ID`, `RELEASE_APP_PRIVATE_KEY`).
+- Drift check: the sync job compares the whole exported submission with `store-assets/base-metadata.json` as parsed JSON, top-level key by key (for example `Id`, `ApplicationPackages`, `FriendlyName`). It ignores `FileUploadUrl`, `Status`, and `StatusDetails`. It checks only a `Published` submission whose listings did not need an update. A difference opens the refresh pull request, even when the listing text matches.
+- A `dry_run` stops after the preview artifact. It does not commit or check for drift.
+- Failure cases: the run stops before changing anything if the submission is in certification or publishing, a base locale is missing, or a base image is not `Uploaded`. It recovers an existing `PendingCommit` draft whose listing already matches. It never republishes an unchanged `Published` submission.
+- The former **Store base metadata** workflow is merged into this one.
+- Review the refresh pull request before merging. Merging a stale snapshot overwrites unmerged listing changes.
 
 ## Website
 
