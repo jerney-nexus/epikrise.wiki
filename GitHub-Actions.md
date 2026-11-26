@@ -136,8 +136,11 @@ Reusable workflows are called by other workflows and are not started directly. A
 
 ### Store metadata
 
-- Triggers: `workflow_run` when **Store submission packages** completes successfully, and `workflow_dispatch` with one input.
-- Input: `dry_run` uploads the merged submission, without upload URLs, as an artifact. It changes nothing in Partner Center.
+- Triggers: `workflow_run` when **Store submission packages** completes successfully, and `workflow_dispatch` with two inputs.
+- Inputs:
+  - `dry_run` uploads the merged submission, without upload URLs, as an artifact. It changes nothing in Partner Center.
+  - `refresh_base_metadata` skips the listing sync and only opens the base metadata pull request from the Published submission. Use it after a failed listing merge, once the locale or image is fixed in Partner Center.
+- The sync job checks out the signed release commit. A `workflow_run` on **Store submission packages** reports the default branch as its head SHA, so the submit job records the release SHA in the `epikrise-store-release-context` artifact.
 - Environment: `store-partner-center`, shared with **Store submission packages**. Concurrency group `store-partner-center-submission` runs one Partner Center submission at a time.
 - Jobs:
   1. **Sync Store listing metadata** exports the submission and copies text and images from `store-assets/base-metadata.json` into it, keeping its packages. It sends the submission with `msstore submission updateMetadata`, which replaces the whole submission. It then reads the listings back and fails before any commit if a base text field differs. It commits the submission and waits for `Published`.
