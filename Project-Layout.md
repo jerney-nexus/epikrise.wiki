@@ -10,7 +10,7 @@
 | `locales/` | Fluent message catalogs, one folder per language |
 | `scripts/` | Build, packaging, OCR, release, and Windows helper scripts |
 | `.devcontainer/` | Dev container definition and setup scripts |
-| `.github/` | Workflows (see [GitHub Actions](GitHub-Actions)), issue templates, and the PR template |
+| `.github/` | Workflows (see [GitHub Actions](GitHub-Actions)), Dependabot configuration, issue forms, and PR templates |
 | `docs/` | Privacy policies published with GitHub Pages (Jekyll) |
 | `static/` | Static files copied as-is into the frontend build |
 | `store-assets/` | Microsoft Store listing images and metadata |
@@ -19,6 +19,13 @@
 | `templates/`, `fixtures/clinical/` | Git-ignored local clinical material; never commit real or realistic content |
 
 The three library crates deliberately have no Tauri dependency. Put business logic there, not in `src-tauri/src/`, so it can be unit-tested without a webview.
+
+## GitHub contribution configuration
+
+- The root `.github/pull_request_template.md` is the default for regular PRs and matches the selectable `.github/PULL_REQUEST_TEMPLATE/generic.md`. Use a closing keyword such as `Fixes #123` when a PR should close an issue, and tick applicable checklist items.
+- The dedicated release and Store metadata templates are rendered by their workflows; see [GitHub Actions](GitHub-Actions#release-preparation) and [Store metadata](GitHub-Actions#store-metadata). They contain the review guidance rather than using the generic template.
+- The bug, feature, and task issue forms use the organization issue types `Bug`, `Feature`, and `Task` instead of title prefixes. Keep the existing sensitive-data warnings and private security-reporting guidance.
+- Dependabot update schedules and grouping are described in [GitHub Actions](GitHub-Actions#dependabot-updates).
 
 ## Frontend (`src/`)
 

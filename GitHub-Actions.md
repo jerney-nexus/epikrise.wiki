@@ -48,12 +48,17 @@ Reusable workflows are called by other workflows and are not started directly. A
 - Jobs: `dependencies` runs the Rust and pnpm audits with pinned tools from crates.io.
 - Required checks: `dependencies` is required by the **Branch default** ruleset.
 
+### Dependabot updates
+
+[Dependabot configuration](https://github.com/jerney-nexus/epikrise/blob/main/.github/dependabot.yml) schedules updates weekly on Monday at 08:00 UTC for npm/pnpm at `/`, Cargo at `/src-tauri`, and GitHub Actions at `/`. Dependabot uses `npm` as the ecosystem identifier for pnpm. Each ecosystem groups minor and patch updates; major updates remain separate. Update PRs follow the normal review and checks; auto-merge is not configured.
+
 ## Release gates and preparation
 
 ### Release preparation
 
 - Trigger: `workflow_dispatch` with an optional `version` (`YYYY.M.MICRO`). Leave it empty to choose the next version.
 - Job: `prepare-release` updates the version metadata, generates release notes, and opens the `release/<version>` pull request.
+- PR body: `scripts/render-release-pr-body.mjs` renders [the release template](https://github.com/jerney-nexus/epikrise/blob/main/.github/PULL_REQUEST_TEMPLATE/release.md) with the release version and the locale checklist from `scripts/check-store-release-notes.mjs`. The workflow passes the rendered file to the PR creation action.
 - Token: the job uses a GitHub App token, not `GITHUB_TOKEN`, so the pull request triggers the gate below. It needs `RELEASE_APP_CLIENT_ID` and `RELEASE_APP_PRIVATE_KEY`.
 - The job stops before it opens a pull request if the remote release ref already exists.
 
@@ -150,6 +155,7 @@ Reusable workflows are called by other workflows and are not started directly. A
   2. **Publish Store metadata draft** runs only when sync created a verified draft. It is a separate `store-partner-center` environment deployment. Review every screenshot in Partner Center before approving it. The job re-fetches the submission, checks it against the reviewed snapshot, publishes it, and waits for `Published`.
   3. **Get Store base metadata** runs after publication or when the sync detects drift. It reads only a `Published` submission, removes `FileUploadUrl` values, and uploads the `epikrise-store-base-metadata` artifact. This job also uses `store-partner-center` and may require its own environment approval.
   4. **Open base metadata pull request** has no Partner Center credentials. It replaces `store-assets/base-metadata.json` with the artifact and opens a pull request on `chore/store-base-metadata`. The token comes from the release GitHub App (`RELEASE_APP_CLIENT_ID`, `RELEASE_APP_PRIVATE_KEY`).
+- PR body: `scripts/render-store-metadata-pr-body.mjs` renders [the Store metadata template](https://github.com/jerney-nexus/epikrise/blob/main/.github/PULL_REQUEST_TEMPLATE/store-metadata.md) with the current workflow run ID. The workflow passes the rendered file to the PR creation action.
 - Drift check: the sync job compares the whole exported submission with `store-assets/base-metadata.json` as parsed JSON, top-level key by key (for example `Id`, `ApplicationPackages`, `FriendlyName`). It ignores `FileUploadUrl`, `Status`, and `StatusDetails`. It checks a `Published` submission when listings did not need an update. A difference opens the refresh pull request, even when the listing text matches.
 - A `dry_run` does not update or publish a draft and does not check for drift. It still requires environment reviewer approval and a `Published` submission; it produces a preview artifact only when there are listing changes.
 - Failure cases: the run stops before changing anything if the submission is not `Published`, a base locale is missing, or a base image is not `Uploaded`. It does not recover an existing `PendingCommit` draft. It never republishes an unchanged `Published` submission.

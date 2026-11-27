@@ -60,6 +60,8 @@ pnpm test:a11y
 
 The tests use synthetic IPC, event, and clipboard fixtures and reject unexpected external requests. Never add real or realistic clinical data to a browser fixture. If Chromium is not installed locally, run `pnpm exec playwright install chromium`. Browser mocks verify UI behavior, not native Rust policy enforcement, updater signatures, or platform installation.
 
+The accessibility selection covers selected screens and states, not full accessibility conformance. See [ACCESSIBILITY.md](https://github.com/jerney-nexus/epikrise/blob/main/ACCESSIBILITY.md) for its scope, manual checks, and reporting guidance.
+
 ## Continuous integration
 
 CI runs these checks, defined in [GitHub Actions](GitHub-Actions#release-quality-checks) and [GitHub Actions](GitHub-Actions#frontend-tests):
