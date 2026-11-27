@@ -72,7 +72,7 @@ Pushing the `v*` tag starts the **Signed updater release** workflow.
 
 ## 6. Wait for the draft release
 
-The **Signed updater release** workflow builds the packages, stages them, and creates a **draft** release. Nothing is published yet. See [GitHub Actions](GitHub-Actions#signed-updater-release).
+The **Signed updater release** workflow runs its verification checks, then pauses for the first `release` environment approval. Approve **Approve release builds** to allow both the updater and Store MSIX builds to run. The workflow then stages the packages and creates a **draft** release. Nothing is published yet. See [GitHub Actions](GitHub-Actions#signed-updater-release).
 
 Check the draft's assets, signatures, `latest.json`, and target URLs:
 
@@ -90,7 +90,7 @@ Updater checks cannot be tested on a draft. The updater endpoint only serves the
 
 ## 8. Approve publication
 
-Only after the acceptance evidence is recorded:
+This is a separate approval from the build approval in step 6. Only after the acceptance evidence is recorded:
 
 1. Open the **Signed updater release** run.
 2. Approve the **Approve accepted draft release** job. It is protected by the `release` environment and runs only after the draft release includes the updater packages, the Store MSIX packages, and the Store `.msixbundle`.
@@ -134,7 +134,7 @@ Rules for versioning, the updater, and the release gate. Workflow mechanics are 
 ### Signing and approvals
 
 - Keep signing keys in the approved GitHub Actions secrets. Never commit private signing material or generate or replace a production key in CI.
-- One approval in the `release` environment releases both the updater build and the Store MSIX build.
+- The first `release` environment approval, **Approve release builds**, gates both the updater build and the Store MSIX build. A second approval, **Approve accepted draft release**, is required after native acceptance checks and authorizes publication.
 - A Tauri updater signature verifies the update payload. It does not replace platform publisher signing.
 
 ## Microsoft Store
@@ -165,7 +165,9 @@ The first submission and any manual resubmission are done by hand in Partner Cen
 
 1. **Packages attached to the draft release.** The signed release run attaches the unsigned MSIX packages and the `.msixbundle` before **Approve accepted draft release**. See [GitHub Actions](GitHub-Actions#store-msix-packages).
 2. **Store submission packages** verifies the published assets and submits the bundle to Partner Center after approval in `store-partner-center`. Approve only after the signed release is verified. The version guard fails if the release does not advance past the current submission. See [GitHub Actions](GitHub-Actions#store-submission-packages).
-3. **Store metadata** syncs the listing from `store-assets/base-metadata.json` after approval in `store-partner-center`, then commits the submission and waits for `Published`. If the published submission differs from that file in any top-level key, it opens a pull request that refreshes the file. Review and merge that pull request before the next release, because the file is the source for the next sync. Use `dry_run` to check without changes. See [GitHub Actions](GitHub-Actions#store-metadata).
+3. **Store metadata** runs after a successful Store package submission. Its **Sync Store listing metadata** job requires approval in `store-partner-center`. If a listing update is needed, it creates a pending metadata draft, verifies the read-back text, image metadata, and package identity, and records a review summary; it does not publish the draft. Inspect every screenshot in Partner Center before approving the separate **Publish Store metadata draft** deployment. That job re-fetches and revalidates the reviewed draft, publishes it, and waits for `Published`. The later base-metadata export reads only a `Published` submission, removes upload URLs, and may open a pull request to refresh `store-assets/base-metadata.json`. The export also uses the protected environment and may pause for its own approval. Review and merge any refresh pull request before the next release, because the file is the source for the next sync. See [GitHub Actions](GitHub-Actions#store-metadata).
+
+   A no-change listing sync does not create or publish a draft; it can still detect submission drift and open a refresh pull request. As of 2026-11-27, manual listing sync (including `dry_run`) is blocked by a configuration mismatch: the workflow requires dispatch from a release tag, while the `store-partner-center` deployment policy allows only `main`. Do not rely on manual `dry_run` until the workflow or environment policy is reconciled. The separate `refresh_base_metadata` path skips listing sync and can be dispatched from `main`.
 4. **Certify and test.** Microsoft signs the packages and runs certification. Building the MSIX does not establish certification. On a clean Windows install, record the Windows version and WebView2 status. The package does not bundle WebView2, so the device needs the Evergreen Runtime.
 
 ### Failure and recovery
@@ -173,7 +175,8 @@ The first submission and any manual resubmission are done by hand in Partner Cen
 - **Store metadata** stops before changing anything if the submission is in certification or publishing, a base locale is missing, or a base image is not `Uploaded`.
 - A draft left in Partner Center blocks the next upload until you commit or delete it. A leftover draft with the same version blocks the version guard.
 - A failed upload does not affect the signed release assets. Fix the cause, remove any leftover draft, and rerun the job.
-- Listing problems: fix them in Partner Center, then rerun **Store metadata**.
+- Listing problems: fix them in Partner Center, then rerun **Store metadata** through a supported workflow path.
+- The changed-listing path has not yet completed end-to-end validation against Partner Center. The [2026-11-27 run](https://github.com/jerney-nexus/epikrise/actions/runs/45947880748) failed at **Update submission metadata**. Confirm a changed-listing run through read-back, screenshot review, and publication before treating that path as validated.
 
 
 ### Partner Center certificate
@@ -229,7 +232,7 @@ The Store workflows authenticate to Partner Center with a self-signed certificat
    Do not run `updateMetadata`, `publish`, or `submission publish` as a test.
 
 6. Finish the renewal:
-   - Run **Store metadata** with `dry_run` (manual dispatch) and confirm it passes with the new secrets. It changes nothing in Partner Center.
+   - The `dry_run` manual dispatch is currently blocked: it requires a release-tag ref, but the `store-partner-center` environment currently permits only `main`. Resolve that workflow/environment mismatch before relying on this test path. Do not run a live metadata update just to test renewed credentials.
    - Delete the old certificate from the Entra app registration.
    - Delete the local `.pfx` and `.cer` files, then clear the clipboard with `Set-Clipboard -Value ' '`.
    - Renew before the old certificate expires.

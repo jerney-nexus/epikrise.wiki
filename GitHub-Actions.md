@@ -17,7 +17,7 @@ This page describes every workflow in `.github/workflows/`. Maintainer procedure
 | `desktop-builds.yml` | Desktop builds | Manual | Six-target unsigned installers for a pinned commit |
 | `store-msix.yml` | Store MSIX packages | Reusable | Builds x64 and ARM64 Store packages and the bundle |
 | `store-submission.yml` | Store submission packages | After a signed release run | Verifies published assets and submits to Partner Center |
-| `store-metadata.yml` | Store metadata | After Store submission packages; manual | Syncs and commits the Partner Center listing, and opens a PR that refreshes `store-assets/base-metadata.json` when needed |
+| `store-metadata.yml` | Store metadata | After Store submission packages; manual | Prepares and verifies listing drafts, gates publication on screenshot review, and opens a PR to refresh `store-assets/base-metadata.json` when needed |
 | `pages.yml` | GitHub Pages | Pushes to `main` changing `docs/`; manual | Publishes `docs/` to GitHub Pages |
 
 Reusable workflows are called by other workflows and are not started directly. Actions names listed above are the names of the checks in the UI.
@@ -89,7 +89,7 @@ Reusable workflows are called by other workflows and are not started directly. A
   4. `stage` (**Stage signed updater and Store release**) checks the bundle SHA-256 file and its provenance, generates `latest.json`, and creates the **draft** release.
   5. `approve` (**Approve accepted draft release**), protected by the `release` environment.
   6. `publish` (**Publish accepted draft release**) publishes the draft.
-- The `release` environment approval releases both the updater build and the Store MSIX build. Nothing is published before `approve`.
+- The first `release` environment approval (**Approve release builds**) gates both the updater build and the Store MSIX build. A separate approval (**Approve accepted draft release**) is required after the draft is staged and accepted; nothing is published before that second gate.
 - Secrets: `TAURI_SIGNING_PRIVATE_KEY`, plus `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if the key is encrypted.
 - Updater targets: only the Linux AppImage is an updater target. The `.deb` and `.rpm` packages are built with `features: []` and `--no-sign`.
 
@@ -138,16 +138,19 @@ Reusable workflows are called by other workflows and are not started directly. A
 
 - Triggers: `workflow_run` when **Store submission packages** completes successfully, and `workflow_dispatch` with two inputs.
 - Inputs:
-  - `dry_run` uploads the merged submission, without upload URLs, as an artifact. It changes nothing in Partner Center.
-  - `refresh_base_metadata` skips the listing sync and only opens the base metadata pull request from the Published submission. Use it after a failed listing merge, once the locale or image is fixed in Partner Center.
+  - `dry_run` uploads the merged submission, without upload URLs, as an artifact. It changes nothing in Partner Center and does not check for drift.
+  - `refresh_base_metadata` skips listing sync and exports the `Published` submission for the base-metadata pull request. Use it after fixing the locale or image in Partner Center.
+- Manual listing sync, including `dry_run`, requires dispatch from a release tag in `resolve-release-commit`. As of 2026-11-27, the `store-partner-center` environment allows deployments only from `main`, so the tag-dispatched job is blocked by the environment policy. Do not rely on manual sync or `dry_run` until the workflow or policy is reconciled. The separate `refresh_base_metadata` path can be dispatched from `main` under the current policy.
 - The sync job checks out the signed release commit. A `workflow_run` on **Store submission packages** reports the default branch as its head SHA, so the submit job records the release SHA in the `epikrise-store-release-context` artifact.
 - Environment: `store-partner-center`, shared with **Store submission packages**. Concurrency group `store-partner-center-submission` runs one Partner Center submission at a time.
 - Jobs:
-  1. **Sync Store listing metadata** exports the submission and copies text and images from `store-assets/base-metadata.json` into it, keeping its packages. It sends the submission with `msstore submission updateMetadata`, which replaces the whole submission. It then reads the listings back and fails before any commit if a base text field differs. It commits the submission and waits for `Published`.
-  2. **Get Store base metadata** runs when the submission was committed, or when it differs from `store-assets/base-metadata.json`. It removes the `FileUploadUrl` values and uploads the `epikrise-store-base-metadata` artifact.
-  3. **Open base metadata pull request** has no Partner Center credentials. It replaces `store-assets/base-metadata.json` with the artifact and opens a pull request on `chore/store-base-metadata`. The token comes from the release GitHub App (`RELEASE_APP_CLIENT_ID`, `RELEASE_APP_PRIVATE_KEY`).
-- Drift check: the sync job compares the whole exported submission with `store-assets/base-metadata.json` as parsed JSON, top-level key by key (for example `Id`, `ApplicationPackages`, `FriendlyName`). It ignores `FileUploadUrl`, `Status`, and `StatusDetails`. It checks only a `Published` submission whose listings did not need an update. A difference opens the refresh pull request, even when the listing text matches.
-- A `dry_run` stops after the preview artifact. It does not commit or check for drift.
+  1. **Sync Store listing metadata** exports the submission and merges text and images from `store-assets/base-metadata.json`, keeping the packages. When the listing changes, it calls `msstore submission updateMetadata`, then reads the submission back and verifies listing text, image metadata, and package identity. It creates a pending draft and a redacted review snapshot; it does not publish. If no listing update is needed, it creates no draft.
+  2. **Publish Store metadata draft** runs only when sync created a verified draft. It is a separate `store-partner-center` environment deployment. Review every screenshot in Partner Center before approving it. The job re-fetches the submission, checks it against the reviewed snapshot, publishes it, and waits for `Published`.
+  3. **Get Store base metadata** runs after publication or when the sync detects drift. It reads only a `Published` submission, removes `FileUploadUrl` values, and uploads the `epikrise-store-base-metadata` artifact. This job also uses `store-partner-center` and may require its own environment approval.
+  4. **Open base metadata pull request** has no Partner Center credentials. It replaces `store-assets/base-metadata.json` with the artifact and opens a pull request on `chore/store-base-metadata`. The token comes from the release GitHub App (`RELEASE_APP_CLIENT_ID`, `RELEASE_APP_PRIVATE_KEY`).
+- Drift check: the sync job compares the whole exported submission with `store-assets/base-metadata.json` as parsed JSON, top-level key by key (for example `Id`, `ApplicationPackages`, `FriendlyName`). It ignores `FileUploadUrl`, `Status`, and `StatusDetails`. It checks a `Published` submission when listings did not need an update. A difference opens the refresh pull request, even when the listing text matches.
+- A `dry_run` stops after the preview artifact. It does not update or publish a draft and does not check for drift. Under the current environment branch policy, the tag-only manual sync path is blocked, as noted above.
+- The changed-listing path has not yet completed end-to-end validation against Partner Center. The [2026-11-27 run](https://github.com/jerney-nexus/epikrise/actions/runs/45947880748) failed at **Update submission metadata**. Confirm a changed-listing run through read-back, screenshot review, and publication before treating that path as validated.
 - Failure cases: the run stops before changing anything if the submission is in certification or publishing, a base locale is missing, or a base image is not `Uploaded`. It recovers an existing `PendingCommit` draft whose listing already matches. It never republishes an unchanged `Published` submission.
 - The former **Store base metadata** workflow is merged into this one.
 - Review the refresh pull request before merging. Merging a stale snapshot overwrites unmerged listing changes.
