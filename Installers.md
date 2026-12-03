@@ -1,5 +1,13 @@
 Build each installer on the matching host platform. Local builds are unsigned unless noted otherwise.
 
+## System Requirements
+
+| Platform | Supported architecture | Minimum or required environment |
+| --- | --- | --- |
+| macOS | Apple Silicon and Intel | macOS 11 (Big Sur) or newer. Intel runtime support is unverified; use the Intel release only for build or smoke testing until runtime validation is documented. |
+| Linux | amd64 (x86-64) and arm64 | A desktop Linux distribution with the GTK and WebKitGTK runtime required by the app. Signed `.deb` and `.rpm` packages are available for Debian/Ubuntu and Fedora/RHEL-compatible systems; AppImage packages are also published. |
+| Windows | x64 and ARM64 | Windows 10 or newer. The NSIS installer includes the offline WebView2 runtime, so a separate WebView2 download is not required for installation. |
+
 ## macOS Installers
 
 Build on macOS after installing the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) and Tesseract with German, English, French, Italian, and Spanish language data. See [Development Setup](Development-Setup) for the OCR setup details:
