@@ -6,7 +6,7 @@ Build each installer on the matching host platform. Local builds are unsigned un
 | --- | --- | --- |
 | macOS | Apple Silicon and Intel | macOS 11 (Big Sur) or newer. Intel runtime support is unverified; use the Intel release only for build or smoke testing until runtime validation is documented. |
 | Linux | amd64 (x86-64) and arm64 | A desktop Linux distribution with the GTK and WebKitGTK runtime required by the app. Signed `.deb` and `.rpm` packages are available for Debian/Ubuntu and Fedora/RHEL-compatible systems; AppImage packages are also published. |
-| Windows | x64 and ARM64 | Windows 10 or newer. The `-offline.exe` NSIS installer includes the full WebView2 runtime. |
+| Windows | x64 and ARM64 | Windows 10 or newer. The `-offline.exe` NSIS installer includes the full WebView2 runtime. The `-bootstrapper.exe` installer requires an internet connection to install WebView2 if it is not already present. |
 
 ## macOS Installers
 
